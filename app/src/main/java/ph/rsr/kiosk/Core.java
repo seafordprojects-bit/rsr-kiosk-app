@@ -105,7 +105,7 @@ final class Core {
     /** Punch-rush protection blocks office commands only on a kiosk tablet (build-14, owner 2026-11-14).
      *  A roll-call phone has no kiosk punches, so Update / Reload / Full reload / Restart are never
      *  refused on it for "punch rush time". Tablets are unchanged. Pure decision in Mode (tested). */
-    private boolean rushBlocks() { return Mode.rushBlocks(inRush(), prefs.phone()); }
+    private boolean rushBlocks() { return Mode.rushBlocks(inRush(), Mode.noPunches(prefs.phone(), prefs.office())); }
 
     static int nowMin() {
         Calendar c = Calendar.getInstance();

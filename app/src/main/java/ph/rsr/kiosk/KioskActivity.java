@@ -148,6 +148,13 @@ public class KioskActivity extends Activity implements Core.Host {
                     v.post(() -> { if (web == v) v.loadUrl(home); });
                     return true;
                 }
+                // Office (coordinator) tablet: only the coordinator page, tool issuance and material issuance; any other
+                // RSR page (the admin menu behind a Home button, payroll, the kiosk) brings it back to its own page.
+                if (r.isForMainFrame() && Mode.officeBlocks(prefs.url(), r.getUrl().toString())) {
+                    final String home = prefs.url();
+                    v.post(() -> { if (web == v) v.loadUrl(home); });
+                    return true;
+                }
                 return false;
             }
 

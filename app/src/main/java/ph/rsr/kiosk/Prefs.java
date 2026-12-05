@@ -24,6 +24,8 @@ final class Prefs {
     String url() { return sp.getString("url", Config.DEFAULT_URL); }
     /** Roll-call phone (page address is a Job Monitoring page): see Mode. */
     boolean phone() { return Mode.isPhoneUrl(url()); }
+    /** Office (coordinator) tablet (page address is the coordinator page): see Mode. */
+    boolean office() { return Mode.isOfficeUrl(url()); }
     void setUrl(String u) { sp.edit().putString("url", u).apply(); }
 
     String name() { return sp.getString("name", ""); }

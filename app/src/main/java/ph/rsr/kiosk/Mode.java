@@ -18,12 +18,57 @@ final class Mode {
     /** Punch-rush protection (Config.RUSH) blocks office commands only on a kiosk tablet
      *  (build-14, owner 2026-11-14). A roll-call phone has no kiosk punches, so Update / Reload /
      *  Full reload / Restart are never refused on it for "punch rush time". Tablets are unchanged. */
-    static boolean rushBlocks(boolean inRush, boolean phone) { return inRush && !phone; }
+    static boolean rushBlocks(boolean inRush, boolean noPunches) { return inRush && !noPunches; }
 
     /** Roll-call phone (owner 2026-11-12): only Job Monitoring pages may open; any other RSR page (main menu,
      *  coordinator, issuance) is refused and the phone goes back to its saved page. Tablets: never. */
     static boolean phoneBlocks(String savedUrl, String target) {
         return target != null && isPhoneUrl(savedUrl) && !isPhoneUrl(target);
+    }
+
+    // ---- OFFICE (coordinator) tablet (owner 2026-12-05) ----
+    // The coordinator's tablet runs this same app instead of Fully Kiosk Browser. Its saved page is the coordinator page,
+    // and it may open ONLY the coordinator page, tool issuance (tools/) and material issuance; any other RSR page (the
+    // admin menu, payroll, the kiosk, Job Monitoring, another RSR site) sends it back to its own page. Everything else is
+    // a kiosk tablet's: locked to the RSR app, no Home button, no file picking, the app keeps the screen on.
+    // The mode follows the saved page address, so a kiosk tablet (.../kiosk/) or a roll-call phone can never switch into it.
+    static final String[] OFFICE_FOLDERS = { "coordinator", "tools", "material-issuance" };
+
+    /** True when the SAVED page is the coordinator page: https://<host>/<site>/coordinator/... */
+    static boolean isOfficeUrl(String url) {
+        String[] p = siteAndFolder(url);
+        return p != null && "coordinator".equals(p[1]);
+    }
+
+    /** Office tablet: a page outside its three folders (or in another RSR site) is refused. Other devices: never. */
+    static boolean officeBlocks(String savedUrl, String target) {
+        if (target == null) return false;
+        String[] home = siteAndFolder(savedUrl);
+        if (home == null || !"coordinator".equals(home[1])) return false;
+        String[] t = siteAndFolder(target);
+        if (t == null || !t[0].equals(home[0])) return true;
+        for (String f : OFFICE_FOLDERS) if (f.equals(t[1])) return false;
+        return true;
+    }
+
+    /** No kiosk punches happen on a roll-call phone or on an office tablet (see rushBlocks). */
+    static boolean noPunches(boolean phone, boolean office) { return phone || office; }
+
+    /** { site folder, first folder inside it } of an RSR page address, lower-case; null when it is not one or has no
+     *  folder inside the site ("https://host/site/" -> null). Query and #hash are ignored; "/site/tools" (no slash
+     *  after it) is a file name, not a folder. */
+    private static String[] siteAndFolder(String url) {
+        if (url == null) return null;
+        String u = url.trim().toLowerCase(java.util.Locale.ROOT);
+        String prefix = "https://seafordprojects-bit.github.io/";
+        if (!u.startsWith(prefix)) return null;
+        int cut = u.length();
+        int q = u.indexOf('?'), h = u.indexOf('#');
+        if (q >= 0) cut = Math.min(cut, q);
+        if (h >= 0) cut = Math.min(cut, h);
+        String[] seg = u.substring(prefix.length(), cut).split("/", -1);   // "site/folder/file" -> [site, folder, file]
+        if (seg.length < 3 || seg[0].isEmpty() || seg[1].isEmpty()) return null;
+        return new String[]{ seg[0], seg[1] };
     }
 
     /** Never let these out of the lock, even if one handles a camera/gallery intent. */

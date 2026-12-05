@@ -63,6 +63,50 @@ public class ModeTest {
         ok(!Mode.rushBlocks(true,  true),  "PHONE during rush: command NOT refused (no punches)");
         ok(!Mode.rushBlocks(false, true),  "PHONE outside rush: command allowed");
 
+        // OFFICE (coordinator) tablet (owner 2026-12-05): the same app on the coordinator's tablet, replacing Fully Kiosk
+        // Browser. Its saved page is the coordinator page; it may open ONLY the coordinator page, tool issuance (tools/)
+        // and material issuance. Anything else (the admin menu, payroll, kiosk, Job Monitoring) sends it back to its page.
+        String co = base + "/coordinator/";
+        ok(Mode.isOfficeUrl(co), "coordinator page = office tablet");
+        ok(Mode.isOfficeUrl(base + "/coordinator/index.html?x=1#y"), "coordinator page with index.html / query / hash = office tablet");
+        ok(!Mode.isOfficeUrl(base + "/kiosk/"), "kiosk page is NOT an office tablet");
+        ok(!Mode.isOfficeUrl(base + "/kiosk/?site=Mandaue"), "Mandaue kiosk is NOT an office tablet");
+        ok(!Mode.isOfficeUrl(rc), "roll-call phone is NOT an office tablet");
+        ok(!Mode.isOfficeUrl(base + "/tools/"), "a tablet saved on the tools page is not an office tablet (only the coordinator page switches the mode)");
+        ok(!Mode.isOfficeUrl(base + "/kiosk/?x=/coordinator/"), "'/coordinator/' only in the query does not count");
+        ok(!Mode.isOfficeUrl(base + "/monitoring/coordinator/x.html"), "a deeper folder named coordinator does not count");
+        ok(!Mode.isOfficeUrl("https://evil.example/rsr-engineering/coordinator/"), "other site never = office");
+        ok(!Mode.isOfficeUrl("https://seafordprojects-bit.github.io/coordinator/"), "no repo folder = not office");
+        ok(!Mode.isOfficeUrl(null) && !Mode.isOfficeUrl(""), "no address = not office (safe default: kiosk tablet)");
+        ok(!Mode.isPhoneUrl(co), "the coordinator page is not a phone page");
+        ok(!Mode.officeBlocks(co, base + "/coordinator/index.html"), "office: coordinator page allowed");
+        ok(!Mode.officeBlocks(co, base + "/tools/"), "office: tool issuance allowed");
+        ok(!Mode.officeBlocks(co, base + "/tools/index.html?site=Carmen#borrow"), "office: tool issuance with query/hash allowed");
+        ok(!Mode.officeBlocks(co, base + "/material-issuance/index.html"), "office: material issuance allowed");
+        ok(Mode.officeBlocks(co, base + "/"), "office: the admin menu (Home) is blocked");
+        ok(Mode.officeBlocks(co, base + "/index.html"), "office: admin page blocked");
+        ok(Mode.officeBlocks(co, base + "/admin/index.html"), "office: admin page blocked (admin/)");
+        ok(Mode.officeBlocks(co, base + "/payroll/index.html"), "office: payroll blocked");
+        ok(Mode.officeBlocks(co, base + "/kiosk/"), "office: kiosk page blocked");
+        ok(Mode.officeBlocks(co, base + "/monitoring/roll-call.html?site=Carmen"), "office: Job Monitoring blocked (not asked for)");
+        ok(Mode.officeBlocks(co, base + "/purchasing/index.html"), "office: purchasing blocked (not asked for)");
+        ok(Mode.officeBlocks(co, base + "/tools-admin/index.html"), "office: a folder that only starts like an allowed one is blocked");
+        ok(Mode.officeBlocks(co, base + "/payroll/?next=/tools/"), "office: an allowed folder only in the query does not count");
+        ok(Mode.officeBlocks(co, base + "/x/tools/index.html"), "office: an allowed folder deeper in the path does not count");
+        ok(Mode.officeBlocks(co, "https://seafordprojects-bit.github.io/rsr-utg/tools/"), "office: the same folder name in ANOTHER RSR site is blocked");
+        ok(Mode.officeBlocks(co, "https://seafordprojects-bit.github.io/rsr-utg/"), "office: another RSR site is blocked");
+        ok(!Mode.officeBlocks(co, null), "no target = not blocked here (host check handles it)");
+        ok(!Mode.officeBlocks(base + "/kiosk/", base + "/index.html"), "KIOSK TABLET: nothing extra is blocked (unchanged)");
+        ok(!Mode.officeBlocks(base + "/kiosk/", base + "/payroll/index.html"), "KIOSK TABLET: unchanged");
+        ok(!Mode.officeBlocks(rc, base + "/index.html"), "roll-call phone: the office rule does not apply (its own rule does)");
+        ok(Mode.phoneBlocks(rc, base + "/coordinator/index.html") && !Mode.phoneBlocks(co, base + "/tools/"), "phone rule unchanged; it never applies to the office tablet");
+        // no punches on the office tablet either: office commands are not refused for "punch rush time"
+        ok(Mode.noPunches(false, true) && Mode.noPunches(true, false) && !Mode.noPunches(false, false), "no punches = roll-call phone or office tablet; a kiosk tablet has punches");
+        ok(!Mode.rushBlocks(true, Mode.noPunches(false, true)), "OFFICE TABLET during rush: command NOT refused");
+        ok(Mode.rushBlocks(true, Mode.noPunches(false, false)), "KIOSK TABLET during rush: still refused (protected)");
+        // the lock itself is the kiosk tablet's: only the RSR app, no Home button, no camera app
+        ok(Mode.lockPackages("ph.rsr.kiosk", false, media).length == 1 && !Mode.phoneHomeButton(false), "office tablet: locked to the RSR app like a kiosk tablet");
+
         System.out.println(passes + " passed, " + fails + " failed");
         if (fails > 0) System.exit(1);
     }

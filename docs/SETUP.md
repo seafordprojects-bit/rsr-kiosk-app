@@ -159,6 +159,33 @@ If this Motorola ran RSR Kiosk before (a second setup), press **Forget tablet** 
 - Roll-call shows **v2026-11-10a** and **All sent ✓**. Turn Wi-Fi off: it still opens and taps wait; Wi-Fi on: they send.
 - RSR Tablets page: **Carmen roll-call phone - roll-call phone - Online**, with its battery %.
 
+## 11. Coordinator tablet (office mode) - 2026-12-05
+
+The coordinator's tablet runs the same RSR app instead of Fully Kiosk Browser. The app sees the coordinator
+address and switches to **office mode** by itself (app build with office mode or newer):
+- It opens ONLY the **coordinator page**, **tool issuance** (`tools/`) and **material issuance**. Any other RSR page
+  (the admin menu, payroll, the kiosk, Job Monitoring) brings it back to the coordinator page.
+- A bar at the bottom of the screen switches between the three: **Coordinator / Tools / Materials**.
+- The lock is the kiosk tablet's: only the RSR app, no Home, Back or Recents, no other website, no file picking.
+- Office commands from the RSR Tablets page (reload, update, restart) are not refused during punch rush times.
+- NOT changed yet: the server still treats it as a kiosk tablet for Telegram alerts (OFFLINE after 10 min without
+  a report 6 AM-10 PM, NOT CHARGING). Leave it plugged in and on, or ask for the alerts to be switched off for it.
+
+### Steps (same as sections 0-6)
+1. Nothing on this tablet needs saving first (the coordinator page keeps its data on the server), but the reset
+   erases everything else on it, Fully Kiosk Browser included.
+2. Sections 2-5: reset, no Google account, USB debugging, install the latest release and set the device owner.
+3. Open **RSR Kiosk**. Name: e.g. `Carmen coordinator tablet`. Exit passcode: 6-10 digits (keep it safe).
+4. In the hidden settings (section 8) set **Kiosk page address** to
+   `https://seafordprojects-bit.github.io/rsr-engineering/coordinator/` and Save.
+5. The coordinator page opens. Sign in with the yard account (carmen@ or mandaue@), not the admin account.
+
+### Check (visual confirmation)
+- The coordinator page shows, with the bar **Coordinator / Tools / Materials** at the bottom.
+- Tap **Tools**: the RSR Tools page opens. Tap **Materials**: RSR Materials opens. Tap **Coordinator**: back.
+- On RSR Tools tap the house button at the top if it shows: the tablet stays inside the three pages.
+- RSR Tablets page: the tablet is listed with its name, battery % and **Online**.
+
 ## Signing key (keep safe)
 
 All builds are signed with one key. GitHub has it locked (secret `KEYSTORE_PASSWORD`). Keep the backup
