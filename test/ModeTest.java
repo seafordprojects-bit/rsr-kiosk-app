@@ -100,6 +100,16 @@ public class ModeTest {
         ok(!Mode.officeBlocks(base + "/kiosk/", base + "/payroll/index.html"), "KIOSK TABLET: unchanged");
         ok(!Mode.officeBlocks(rc, base + "/index.html"), "roll-call phone: the office rule does not apply (its own rule does)");
         ok(Mode.phoneBlocks(rc, base + "/coordinator/index.html") && !Mode.phoneBlocks(co, base + "/tools/"), "phone rule unchanged; it never applies to the office tablet");
+        // review 2026-12-05: an address typed without the last "/" must not quietly switch office mode off
+        ok(Mode.tidyUrl(base + "/coordinator").equals(base + "/coordinator/"), "Save: '/coordinator' gets its last '/'");
+        ok(Mode.tidyUrl(" " + base + "/coordinator?x=1#y ").equals(base + "/coordinator/?x=1#y"), "Save: the '/' goes before ?query and #hash");
+        ok(Mode.isOfficeUrl(Mode.tidyUrl(base + "/coordinator")), "Save: typed without '/', still an office tablet");
+        ok(Mode.tidyUrl(co).equals(co) && Mode.tidyUrl(base + "/kiosk/?site=Mandaue").equals(base + "/kiosk/?site=Mandaue"), "Save: a correct address is left alone (kiosk unchanged)");
+        ok(Mode.tidyUrl(base + "/monitoring/roll-call.html?site=Carmen").equals(base + "/monitoring/roll-call.html?site=Carmen"), "Save: a file name (roll-call.html) is left alone");
+        ok(Mode.tidyUrl(base + "/kiosk").equals(base + "/kiosk/"), "Save: '/kiosk' also gets its '/' (same page GitHub redirects to)");
+        ok(Mode.tidyUrl("https://seafordprojects-bit.github.io").equals("https://seafordprojects-bit.github.io") && Mode.tidyUrl(null) == null, "Save: host only / nothing: left alone");
+        // review 2026-12-05: the screen never dims to black under a coordinator in the middle of a form
+        ok(!Mode.dimsWhenIdle(true) && Mode.dimsWhenIdle(false), "idle dimming: kiosk tablet yes (unchanged), office tablet no");
         // no punches on the office tablet either: office commands are not refused for "punch rush time"
         ok(Mode.noPunches(false, true) && Mode.noPunches(true, false) && !Mode.noPunches(false, false), "no punches = roll-call phone or office tablet; a kiosk tablet has punches");
         ok(!Mode.rushBlocks(true, Mode.noPunches(false, true)), "OFFICE TABLET during rush: command NOT refused");

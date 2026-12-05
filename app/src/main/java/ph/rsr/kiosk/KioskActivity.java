@@ -151,6 +151,8 @@ public class KioskActivity extends Activity implements Core.Host {
                 // Office (coordinator) tablet: only the coordinator page, tool issuance and material issuance; any other
                 // RSR page (the admin menu behind a Home button, payroll, the kiosk) brings it back to its own page.
                 if (r.isForMainFrame() && Mode.officeBlocks(prefs.url(), r.getUrl().toString())) {
+                    // Already on one of its three pages: just stay (no reload, a half-filled form is kept, no loop).
+                    if (!Mode.officeBlocks(prefs.url(), v.getUrl())) return true;
                     final String home = prefs.url();
                     v.post(() -> { if (web == v) v.loadUrl(home); });
                     return true;
@@ -169,6 +171,12 @@ public class KioskActivity extends Activity implements Core.Host {
                 // page that reloaded under the low backlight straight back to black.
                 // A navigation drops a pending hang check; never blame the new page for it.
                 if (url != null) lastUrl = url;
+                // Office tablet, second check: a page that got past the rule above (a redirect, a script) is sent back
+                // to the saved page. The saved page is always allowed, so this cannot loop. Other devices: never true.
+                if (url != null && url.startsWith("http") && Mode.officeBlocks(prefs.url(), url)) {
+                    final String home = prefs.url();
+                    v.post(() -> { if (web == v) v.loadUrl(home); });
+                }
             }
 
             @Override
@@ -425,7 +433,7 @@ public class KioskActivity extends Activity implements Core.Host {
     private final Runnable backlightCheck = new Runnable() {
         @Override
         public void run() {
-            if (!backlightLow && SystemClock.elapsedRealtime() - lastTouchAt > BACKLIGHT_LOW_AFTER_MS) setBacklightLow(true);
+            if (!backlightLow && Mode.dimsWhenIdle(prefs.office()) && SystemClock.elapsedRealtime() - lastTouchAt > BACKLIGHT_LOW_AFTER_MS) setBacklightLow(true);
             ui.postDelayed(this, 30_000);
         }
     };

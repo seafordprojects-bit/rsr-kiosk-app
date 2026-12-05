@@ -54,6 +54,28 @@ final class Mode {
     /** No kiosk punches happen on a roll-call phone or on an office tablet (see rushBlocks). */
     static boolean noPunches(boolean phone, boolean office) { return phone || office; }
 
+    /** The office tablet's screen is never dimmed to black for "nobody is here": the coordinator page has no black
+     *  screen of its own, so the first tap would press whatever is under the finger. Kiosk tablets: unchanged. */
+    static boolean dimsWhenIdle(boolean office) { return !office; }
+
+    /** Settings > Save: an address typed without its last "/" (".../coordinator") gets it, the same page GitHub
+     *  redirects to, so the mode rules (which read folders) see what the office meant. A file name ("x.html"),
+     *  a correct address, the query and the #hash are left alone. */
+    static String tidyUrl(String url) {
+        if (url == null) return null;
+        String u = url.trim();
+        String prefix = "https://seafordprojects-bit.github.io/";
+        if (!u.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) return u;
+        int cut = u.length();
+        int q = u.indexOf('?'), h = u.indexOf('#');
+        if (q >= 0) cut = Math.min(cut, q);
+        if (h >= 0) cut = Math.min(cut, h);
+        String path = u.substring(0, cut);
+        String last = path.substring(path.lastIndexOf('/') + 1);
+        if (last.isEmpty() || last.indexOf('.') >= 0) return u;
+        return path + "/" + u.substring(cut);
+    }
+
     /** { site folder, first folder inside it } of an RSR page address, lower-case; null when it is not one or has no
      *  folder inside the site ("https://host/site/" -> null). Query and #hash are ignored; "/site/tools" (no slash
      *  after it) is a file name, not a folder. */

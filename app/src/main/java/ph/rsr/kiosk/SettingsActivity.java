@@ -97,13 +97,14 @@ public class SettingsActivity extends Activity {
         sched.setText("Turn screen off at night");
         sched.setTextSize(18);
         sched.setChecked(prefs.scheduleStored());   // phone mode ignores it but must not overwrite it
+        if (prefs.office()) note("Office (coordinator) tablet: ON. Only the Coordinator, Tools and Materials pages open.");
         if (prefs.phone()) note("Roll-call phone: no screen schedule (screen turns off after 1 minute). Kept for when this device is a kiosk again.");
         box.addView(sched);
         EditText on = field("Screen ON time (HH:MM)", prefs.onTime(), InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
         EditText off = field("Screen OFF time (HH:MM)", prefs.offTime(), InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
 
         button("Save", v -> {
-            String u = url.getText().toString().trim();
+            String u = Mode.tidyUrl(url.getText().toString());   // ".../coordinator" -> ".../coordinator/"
             if (!u.startsWith("https://seafordprojects-bit.github.io/")) { toast("Address must be an RSR page (https://seafordprojects-bit.github.io/...)"); return; }
             if (Core.minutes(on.getText().toString()) < 0 || Core.minutes(off.getText().toString()) < 0) { toast("Time must be like 05:30"); return; }
             boolean urlChanged = !u.equals(prefs.url());
