@@ -47,6 +47,9 @@ public class KioskActivity extends Activity implements Core.Host {
     private FrameLayout root;
     private WebView web;
     private TextView overlay;
+    /** Office tablet only: plain black cover shown while the screen is dark; the first tap lifts it (owner 2026-12-07). */
+    private View darkCover;
+    private boolean swallowGesture = false;   // the tap that lit the screen: its whole gesture (down..up) is used up
     private Prefs prefs;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -94,6 +97,10 @@ public class KioskActivity extends Activity implements Core.Host {
         setContentView(root);
         buildWebView();
         root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        darkCover = new View(this);
+        darkCover.setBackgroundColor(Color.BLACK);
+        darkCover.setVisibility(View.GONE);
+        root.addView(darkCover, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         Core.get(this).setHost(this);
         watchNetwork();
@@ -433,7 +440,7 @@ public class KioskActivity extends Activity implements Core.Host {
     private final Runnable backlightCheck = new Runnable() {
         @Override
         public void run() {
-            if (!backlightLow && Mode.dimsWhenIdle(prefs.office()) && SystemClock.elapsedRealtime() - lastTouchAt > BACKLIGHT_LOW_AFTER_MS) setBacklightLow(true);
+            if (!backlightLow && Mode.dimsWhenIdle(prefs.office()) && SystemClock.elapsedRealtime() - lastTouchAt > Mode.idleDarkMs(prefs.office(), BACKLIGHT_LOW_AFTER_MS)) setBacklightLow(true);
             ui.postDelayed(this, 30_000);
         }
     };
@@ -444,6 +451,12 @@ public class KioskActivity extends Activity implements Core.Host {
         WindowManager.LayoutParams lp = getWindow().getAttributes();
         lp.screenBrightness = low ? 0.01f : Awake.awakeBrightness(prefs.phone());   // awake: full on a kiosk tablet (2026-11-26)
         getWindow().setAttributes(lp);
+        // Office tablet: the page has no black screen of its own, so the app covers it (only while dark).
+        if (darkCover != null) {
+            boolean show = low && prefs.office();
+            darkCover.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) darkCover.bringToFront();
+        }
     }
 
     /** The page's version stamp (build-14). Reads whichever the open page uses:
@@ -676,7 +689,14 @@ public class KioskActivity extends Activity implements Core.Host {
     public boolean dispatchTouchEvent(MotionEvent ev) {
         Core.get(this).handTouched();   // a real hand: also wakes a holiday-sleeping kiosk
         lastTouchAt = SystemClock.elapsedRealtime();
+        int act = ev.getActionMasked();
+        // Office tablet, dark: this tap only lights the screen; the page never sees it (no button pressed by accident).
+        if (act == MotionEvent.ACTION_DOWN && Mode.wakeTapSwallowed(prefs.office(), backlightLow)) swallowGesture = true;
         if (backlightLow || !awakeLit) setBacklightLow(false);   // a hand: full brightness (night punch photos)
+        if (swallowGesture) {
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) swallowGesture = false;
+            return true;
+        }
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             float zone = 90 * getResources().getDisplayMetrics().density;
             if (ev.getX() > root.getWidth() - zone && ev.getY() < zone) {

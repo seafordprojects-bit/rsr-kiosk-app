@@ -54,9 +54,17 @@ final class Mode {
     /** No kiosk punches happen on a roll-call phone or on an office tablet (see rushBlocks). */
     static boolean noPunches(boolean phone, boolean office) { return phone || office; }
 
-    /** The office tablet's screen is never dimmed to black for "nobody is here": the coordinator page has no black
-     *  screen of its own, so the first tap would press whatever is under the finger. Kiosk tablets: unchanged. */
-    static boolean dimsWhenIdle(boolean office) { return !office; }
+    /** Every device goes dark when nobody touches it (owner 2026-12-07: the coordinator tablet too, it was lit for hours).
+     *  The kiosk page covers itself in black; the office tablet gets the app's own black cover instead (see below). */
+    static boolean dimsWhenIdle(boolean office) { return true; }
+
+    /** How long without a touch before the screen goes dark. Kiosk tablet: unchanged. Office tablet: 2 minutes
+     *  (issuance and tool borrow only, nobody punches at a set time). */
+    static long idleDarkMs(boolean office, long kioskMs) { return office ? 120_000L : kioskMs; }
+
+    /** Office tablet, dark: the tap that lights the screen is used up by the black cover, so it never presses
+     *  "Issue" or "Return" under the finger. Kiosk tablets: unchanged (the kiosk page handles its own black screen). */
+    static boolean wakeTapSwallowed(boolean office, boolean dark) { return office && dark; }
 
     /** Settings > Save: an address typed without its last "/" (".../coordinator") gets it, the same page GitHub
      *  redirects to, so the mode rules (which read folders) see what the office meant. A file name ("x.html"),

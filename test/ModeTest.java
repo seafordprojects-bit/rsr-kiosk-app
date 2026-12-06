@@ -109,7 +109,13 @@ public class ModeTest {
         ok(Mode.tidyUrl(base + "/kiosk").equals(base + "/kiosk/"), "Save: '/kiosk' also gets its '/' (same page GitHub redirects to)");
         ok(Mode.tidyUrl("https://seafordprojects-bit.github.io").equals("https://seafordprojects-bit.github.io") && Mode.tidyUrl(null) == null, "Save: host only / nothing: left alone");
         // review 2026-12-05: the screen never dims to black under a coordinator in the middle of a form
-        ok(!Mode.dimsWhenIdle(true) && Mode.dimsWhenIdle(false), "idle dimming: kiosk tablet yes (unchanged), office tablet no");
+        // owner 2026-12-07 07:20: the coordinator tablet goes dark when nobody uses it; a tap on the screen turns it on
+        ok(Mode.dimsWhenIdle(true) && Mode.dimsWhenIdle(false), "idle dark screen: kiosk tablet yes (unchanged), office tablet yes");
+        ok(Mode.idleDarkMs(false, 315_000L) == 315_000L, "kiosk tablet: dark after the same time as before (unchanged)");
+        ok(Mode.idleDarkMs(true, 315_000L) == 120_000L, "office tablet: dark after 2 minutes without a touch");
+        ok(Mode.wakeTapSwallowed(true, true), "office tablet, dark: the tap that lights the screen does NOT press the button under it");
+        ok(!Mode.wakeTapSwallowed(true, false), "office tablet, lit: taps work normally");
+        ok(!Mode.wakeTapSwallowed(false, true), "kiosk tablet, dark: unchanged (the kiosk page covers itself in black and handles the tap)");
         // no punches on the office tablet either: office commands are not refused for "punch rush time"
         ok(Mode.noPunches(false, true) && Mode.noPunches(true, false) && !Mode.noPunches(false, false), "no punches = roll-call phone or office tablet; a kiosk tablet has punches");
         ok(!Mode.rushBlocks(true, Mode.noPunches(false, true)), "OFFICE TABLET during rush: command NOT refused");
