@@ -455,7 +455,15 @@ public class KioskActivity extends Activity implements Core.Host {
         if (darkCover != null) {
             boolean show = low && prefs.office();
             darkCover.setVisibility(show ? View.VISIBLE : View.GONE);
-            if (show) darkCover.bringToFront();
+            if (show) {
+                darkCover.bringToFront();
+                // the keyboard is a window ABOVE the cover: close it, so no tap types into a hidden field
+                try {
+                    android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+                } catch (Exception ignored) { }
+                if (web != null) web.clearFocus();
+            }
         }
     }
 
@@ -601,6 +609,13 @@ public class KioskActivity extends Activity implements Core.Host {
         Core core = Core.get(this);
         core.setHost(this);
         KeepAlive.start(this);   // in front = always allowed; restarts it if Android ever stopped it
+        // Office tablet back from Settings / a picker: touches there did not reach the idle timer, so start it again
+        // and never come back to a black screen (kiosk tablets: unchanged).
+        if (prefs.office()) {
+            lastTouchAt = SystemClock.elapsedRealtime();
+            swallowGesture = false;
+            if (backlightLow) setBacklightLow(false);
+        }
         // Tablet: the app decides when the screen goes off (Core.checkScheduleTransition).
         // Roll-call phone: carried on battery, so Android's own 1-min timeout turns the screen off (Mode).
         boolean phone = prefs.phone();
@@ -691,12 +706,9 @@ public class KioskActivity extends Activity implements Core.Host {
         lastTouchAt = SystemClock.elapsedRealtime();
         int act = ev.getActionMasked();
         // Office tablet, dark: this tap only lights the screen; the page never sees it (no button pressed by accident).
-        if (act == MotionEvent.ACTION_DOWN && Mode.wakeTapSwallowed(prefs.office(), backlightLow)) swallowGesture = true;
+        // Decided afresh on every DOWN, so a lost UP can never leave a later tap swallowed (review 2026-12-07).
+        if (act == MotionEvent.ACTION_DOWN) swallowGesture = Mode.wakeTapSwallowed(prefs.office(), backlightLow);
         if (backlightLow || !awakeLit) setBacklightLow(false);   // a hand: full brightness (night punch photos)
-        if (swallowGesture) {
-            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) swallowGesture = false;
-            return true;
-        }
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             float zone = 90 * getResources().getDisplayMetrics().density;
             if (ev.getX() > root.getWidth() - zone && ev.getY() < zone) {
@@ -706,6 +718,10 @@ public class KioskActivity extends Activity implements Core.Host {
             } else {
                 cornerTaps = 0;
             }
+        }
+        if (swallowGesture) {   // still counted for the 5 corner taps above
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) swallowGesture = false;
+            return true;
         }
         return super.dispatchTouchEvent(ev);   // the page still receives the tap
     }
@@ -806,7 +822,7 @@ public class KioskActivity extends Activity implements Core.Host {
 
     @Override
     public void wakeAndBrighten() {
-        lastTouchAt = SystemClock.elapsedRealtime();   // the 5-minute dark timer starts again, like a touch
+        lastTouchAt = SystemClock.elapsedRealtime();   // the dark timer (5 min kiosk, 2 min office) starts again, like a touch
         Core.get(this).touched();   // and the night / evening idle screen-off counts from now, not from the last real touch
         if (backlightLow) setBacklightLow(false);
         if (web == null || mainFrameError) return;
