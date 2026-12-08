@@ -23,16 +23,36 @@ const { chromium } = require('playwright');
     modem: { host: '192.168.1.1', last_read_at: iso(5 * 6e4), inbox: 13, restarts: 1, used_today_gb: 0.35, used_7d_gb: 1.2, load_gb: 16, load_date: '2026-11-17',
       used_since_load_gb: 6.01, left_gb: 9.99, gb_per_day: 0.8, days_to_empty: 12, alerted_gb: 10, mode: 'test', test_day: 3, test_days: 14 } };
   let saved = null, modemSaved = null;
+  // (2026-12-08) the page signs in first (rsr-engineering auth-gate.js, admin account): every call must carry the
+  // SIGNED-IN token, never the bare public key. A fake session is put in the browser's storage before the page loads.
+  const FAKE = 'signed-in-admin-token', auths = [];
+  let refuse = false;
+  await p.addInitScript(tok => { try { localStorage.setItem('sb-wpmcbjrisuyjvobvzaus-auth-token', JSON.stringify({ access_token: tok, refresh_token: 'r',
+    token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'admin@rsrengg.com' } })); } catch (e) {} }, FAKE);
   await p.route('https://wpmcbjrisuyjvobvzaus.supabase.co/**', async r => {
     const fn = r.request().url().split('/rpc/')[1], body = JSON.parse(r.request().postData() || '{}');
+    if (fn) auths.push(r.request().headers()['authorization'] || '');
+    if (fn && refuse) return r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: '42501', message: 'permission denied for function ' + fn }) });
     let res = {};
     if (fn === 'kiosk_app_list') res = [row, phone, carmen];
     if (fn === 'kiosk_app_load_add') { saved = body.p_load; res = { ok: true, id: 9 }; }
     if (fn === 'kiosk_app_modem_set') { modemSaved = body; res = { ok: true }; }
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(res) });
   });
-  await p.route('https://cdn.jsdelivr.net/**', r => r.abort());
-  await p.goto('file://' + require('path').resolve(__dirname, '../tablets.html'));
+  const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname, '..');
+  const UMD = process.env.SUPABASE_UMD || path.join(process.env.LOCAL_MODS || '', 'node_modules/@supabase/supabase-js/dist/umd/supabase.js');
+  if (!fs.existsSync(UMD)) { console.log('FAILED: set SUPABASE_UMD or LOCAL_MODS (supabase-js UMD not found at ' + UMD + ')'); process.exit(1); }
+  await p.route('https://cdn.jsdelivr.net/**', r => /@supabase\/supabase-js@/.test(r.request().url())
+    ? r.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(UMD, 'utf8') }) : r.abort());
+  // the site: this repo under /rsr-kiosk-app/, a stand-in sign-in gate under /rsr-engineering/ (records how it was asked)
+  const GATE = "window.__gate=[];window.RSRAuth={ADMIN_ONLY:['admin@rsrengg.com','secretary@rsrengg.com'],gate:function(sb,o){window.__gate.push({o:o,client:!!(sb&&sb.rpc)});return Promise.resolve();}};";
+  await p.route('https://seafordprojects-bit.github.io/**', r => {
+    const u = new URL(r.request().url());
+    if (u.pathname === '/rsr-engineering/auth-gate.js') return r.fulfill({ status: 200, contentType: 'application/javascript', body: GATE });
+    const f = u.pathname.startsWith('/rsr-kiosk-app/') ? path.join(ROOT, u.pathname.slice(15)) : '';
+    return f && fs.existsSync(f) ? r.fulfill({ status: 200, path: f }) : r.fulfill({ status: 404, body: '' });
+  });
+  await p.goto('https://seafordprojects-bit.github.io/rsr-kiosk-app/tablets.html');
   await p.fill('#pc', '123456'); await p.click('#go'); await p.waitForTimeout(800);
   const early = {};
   // redesign 2026-11-18: status first - overview, what needs attention, tiles; problem parts open by themselves
@@ -122,8 +142,17 @@ const { chromium } = require('playwright');
   await p.click('#loadSave'); await p.waitForTimeout(500);
   checks.saved = saved && saved.source === 'screenshot' && saved.gb === '25' && saved.expires_on === '2026-12-16' && /^\/9j\//.test(saved.shot) && !(await p.isVisible('#loadBox'));
   checks.wide = await p.evaluate(() => document.documentElement.scrollWidth <= 392);
+  // (2026-12-08) sign-in: the page asks the gate for the ADMIN accounts only, with its own client
+  checks.gateAdminOnly = await p.evaluate(() => !!(window.__gate && window.__gate.length && window.__gate[0].client && window.__gate[0].o
+    && Array.isArray(window.__gate[0].o.allow) && window.__gate[0].o.allow.includes('admin@rsrengg.com') && window.__gate[0].o.allow.includes('secretary@rsrengg.com') && window.__gate[0].o.allow.length === 2));
+  checks.signedInCalls = auths.length > 3 && auths.every(a => a === 'Bearer ' + FAKE);
+  // the server refuses (sign-in expired / device not approved): a plain "sign in" message, not "cannot reach the server"
+  refuse = true; await p.evaluate(() => load()); await p.waitForTimeout(400);
+  const m = await p.textContent('#msg');
+  checks.refusedSaysSignIn = /Sign-in needed/.test(m) && !/Cannot reach the server/.test(m);
+  checks.versionStamp = /v2026-12-08a/.test(await p.evaluate(() => PAGE_VERSION));
   console.log(JSON.stringify(checks, null, 1)); console.log('ERRORS', JSON.stringify(errs));
   await b.close();
-  const okAll = Object.values(checks).every(v => v === true) && errs.every(e => /ERR_FAILED/.test(e));
+  const okAll = Object.values(checks).every(v => v === true) && errs.every(e => /ERR_FAILED|status of 401 \(Unauthorized\)/.test(e))   // 401: the refused-sign-in step on purpose;
   console.log(okAll ? 'ALL PASS' : 'FAILED'); process.exit(okAll ? 0 : 1);
 })();

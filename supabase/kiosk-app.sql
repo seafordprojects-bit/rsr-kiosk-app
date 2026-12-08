@@ -30,6 +30,22 @@
 
 -- STEP 0 - CENSUS (read-only). Run first. Make sure this is the kiosk/payroll project.
 select current_database();
+-- (2026-12-08) Refuse while the rsr-engineering locks are on. This file grants the office functions (they take the admin
+-- passcode) to the PUBLIC key, which lock-admin-pin-public.sql closed, and re-creates kiosk_app_status without the
+-- admin-only check that admin-only-awol.sql added. Running it again would silently undo both.
+do $guard_lock$
+begin
+  if to_regprocedure('public.kiosk_app_list(text)') is not null
+     and not has_function_privilege('anon', 'public.kiosk_app_list(text)', 'EXECUTE') then
+    raise exception 'STOPPED: lock-admin-pin-public.sql is on; running this file again would open the Tablets page functions to the public key. Nothing changed.';
+  end if;
+  if to_regprocedure('public.kiosk_app_status()') is not null then
+    if position('rsr_settings_is_admin' in pg_get_functiondef(to_regprocedure('public.kiosk_app_status()'))) > 0 then
+      raise exception 'STOPPED: admin-only-awol.sql is on; running this file again would show the tablet list to every account. Nothing changed.';
+    end if;
+  end if;
+end $guard_lock$;
+
 select count(*) from public.attendance_records;                        -- canary: errors in the wrong project
 select extname from pg_extension where extname in ('pg_cron','pg_net'); -- expect both
 select to_regprocedure('public.kiosk_alert_send(text)')       as alert_send,      -- expect not null

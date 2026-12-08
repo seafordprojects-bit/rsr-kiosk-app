@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>RSR Tablets</title>
+<!-- (2026-12-08, part C of closing the admin passcode to the public key) Sign in first, like the admin page: the admin
+     account (admin@ / secretary@) on an approved admin device. auth-gate.js is the rsr-engineering one (same site
+     address, so the sign-in and the device approval are shared with the admin page). It hides the page until then.
+     After lock-admin-pin-public.sql the server answers these functions only to a signed-in account. -->
+<script src="../rsr-engineering/auth-gate.js?v=2026-12-05b"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.min.js"></script>
 <style>
   :root{--bg:#f3f5f8;--card:#fff;--ink:#14212e;--mute:#66768a;--line:#dde3ea;--navy:#0e2a47;--ok:#12805c;--bad:#c62828;--warn:#b26a00;--btn:#eef2f7}
   @media (prefers-color-scheme:dark){:root{--bg:#0f151c;--card:#18212b;--ink:#e7edf4;--mute:#93a3b5;--line:#2a3643;--navy:#9cc3ec;--btn:#223040}}
@@ -127,7 +133,7 @@
   <div id="msg" class="msg"></div>
 
   <div class="card" id="login">
-    <p style="margin-top:0">Enter the 6-digit <b>admin passcode</b> (same as the kiosk admin).</p>
+    <p style="margin-top:0">Enter the 6-digit <b>admin passcode</b> (same as the kiosk admin). Works only when signed in as the admin account on an approved device.</p>
     <input id="pc" type="password" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="Admin passcode">
     <div style="height:10px"></div>
     <button class="primary" id="go" style="width:100%">Open</button>
@@ -157,7 +163,7 @@
 <div id="shot" onclick="closeShot()"><img id="shotImg" alt="Kiosk screenshot"><p id="shotCap"></p><button onclick="closeShot()">Close</button></div>
 <script src="load-reader.js?v=2026-11-16a"></script>
 <script>
-const PAGE_VERSION = 'v2026-11-19c';
+const PAGE_VERSION = 'v2026-12-08a';
 const SB = 'https://wpmcbjrisuyjvobvzaus.supabase.co';
 const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndwbWNianJpc3V5anZvYnZ6YXVzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc4NjU3ODQsImV4cCI6MjA5MzQ0MTc4NH0.EGyUnXmVkUrsEteKICMRSOXURxYXPOaKUs8EYCpw6_0';
 let passcode = '';          // kept in memory only, never saved
@@ -173,15 +179,19 @@ function schedule(fast) {
   timer = setTimeout(load, fast ? FAST_MS : SLOW_MS);
 }
 
+// (v2026-12-08a) calls go out with the SIGNED-IN account (the supabase client adds its sign-in), never the bare public key.
+const sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SB, KEY) : null;
+const gateReady = (sb && window.RSRAuth) ? window.RSRAuth.gate(sb, { allow: window.RSRAuth.ADMIN_ONLY }) : Promise.resolve();
 async function rpc(fn, body) {
-  const r = await fetch(SB + '/rest/v1/rpc/' + fn, {
-    method: 'POST',
-    headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  const t = await r.text();
-  if (!r.ok) throw new Error(t || ('HTTP ' + r.status));
-  return t ? JSON.parse(t) : null;
+  if (!sb) throw new Error('The page did not finish loading. Check the internet and reload.');
+  await gateReady;
+  const { data, error } = await sb.rpc(fn, body);
+  if (error) {
+    if (error.code === '42501' || /permission denied|JWT|not authorized/i.test(error.message || ''))
+      throw new Error('Sign-in needed: reload this page and sign in with the admin account on an approved device.');
+    throw new Error(error.message || String(error));
+  }
+  return data == null ? null : data;
 }
 
 function show(text, kind) {
@@ -222,6 +232,7 @@ async function load() {
     schedule(wantFast(rows || []));
   } catch (e) {
     if (my < drawnSeq) return;
+    if (/^Sign-in needed/.test(e.message)) { show(e.message, 'err'); if (document.getElementById('list').querySelector('.skel')) document.getElementById('list').innerHTML = ''; return; }
     show('Cannot reach the server (' + e.message + '). Check this phone\'s internet - it tries again by itself every 20 seconds.', 'err');
     if (document.getElementById('list').querySelector('.skel')) document.getElementById('list').innerHTML = '';
     schedule(false);

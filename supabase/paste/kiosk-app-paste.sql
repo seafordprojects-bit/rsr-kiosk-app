@@ -1,4 +1,16 @@
 select current_database();
+do $guard_lock$
+begin
+  if to_regprocedure('public.kiosk_app_list(text)') is not null
+     and not has_function_privilege('anon', 'public.kiosk_app_list(text)', 'EXECUTE') then
+    raise exception 'STOPPED: lock-admin-pin-public.sql is on; running this file again would open the Tablets page functions to the public key. Nothing changed.';
+  end if;
+  if to_regprocedure('public.kiosk_app_status()') is not null then
+    if position('rsr_settings_is_admin' in pg_get_functiondef(to_regprocedure('public.kiosk_app_status()'))) > 0 then
+      raise exception 'STOPPED: admin-only-awol.sql is on; running this file again would show the tablet list to every account. Nothing changed.';
+    end if;
+  end if;
+end $guard_lock$;
 select count(*) from public.attendance_records;
 select extname from pg_extension where extname in ('pg_cron','pg_net');
 select to_regprocedure('public.kiosk_alert_send(text)')       as alert_send,
