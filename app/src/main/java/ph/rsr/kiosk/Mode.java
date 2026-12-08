@@ -69,6 +69,12 @@ final class Mode {
         return to;
     }
 
+    /** Office tablet: a kept-open page is loaded fresh when shown again if it failed to load while in the background, or
+     *  if it was loaded more than 2 hours ago (otherwise new page versions would never reach this tablet). */
+    static boolean officeReloadOnSwitch(boolean failed, long loadedAtMs, long nowMs) {
+        return failed || nowMs - loadedAtMs > 2L * 3600_000L;
+    }
+
     /** No kiosk punches happen on a roll-call phone or on an office tablet (see rushBlocks). */
     static boolean noPunches(boolean phone, boolean office) { return phone || office; }
 

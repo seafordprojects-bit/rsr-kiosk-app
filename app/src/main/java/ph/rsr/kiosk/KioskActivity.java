@@ -49,6 +49,9 @@ public class KioskActivity extends Activity implements Core.Host {
     /** Office tablet (owner 2026-12-08): the three pages stay open, one WebView each, keyed by folder; `web` is the
      *  one on screen. Empty on kiosk tablets and the roll-call phone (they keep their single WebView). */
     private final java.util.Map<String, WebView> officeTabs = new java.util.HashMap<>();
+    // Office tablet: kept-open pages whose last load failed in the background, and when each page was last loaded.
+    private final java.util.Set<WebView> officeFailed = new java.util.HashSet<>();
+    private final java.util.Map<WebView, Long> officeLoadedAt = new java.util.HashMap<>();
     private TextView overlay;
     /** Office tablet only: plain black cover shown while the screen is dark; the first tap lifts it (owner 2026-12-07). */
     private View darkCover;
@@ -136,6 +139,8 @@ public class KioskActivity extends Activity implements Core.Host {
             try { w.destroy(); } catch (Exception ignored) { }
         }
         officeTabs.clear();
+        officeFailed.clear();
+        officeLoadedAt.clear();
     }
 
     /** Office tablet: show the open copy of a page (or open it once), instead of loading it again on every tap. */
@@ -145,7 +150,16 @@ public class KioskActivity extends Activity implements Core.Host {
         if (cur != null) officeTabs.put(cur, web);
         WebView next = officeTabs.get(folder);
         if (next == web) return;
-        if (next == null) {
+        final WebView old = web;
+        boolean fresh = next == null;
+        if (!fresh && Mode.officeReloadOnSwitch(officeFailed.contains(next),
+                officeLoadedAt.containsKey(next) ? officeLoadedAt.get(next) : 0L, SystemClock.elapsedRealtime())) {
+            // it failed to load while hidden (Wi-Fi was down) or it is hours old: load it again instead of showing
+            // "Webpage not available" or an old page version
+            next.setTag(url);
+            next.loadUrl(url);
+            loading = true;
+        } else if (fresh) {
             next = createWebView();
             next.setTag(url);
             root.addView(next, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -154,16 +168,30 @@ public class KioskActivity extends Activity implements Core.Host {
             loading = true;
         } else {
             loading = false;
+            readPageVersion();
             // the page may refresh what it shows (lists, lock timers) when it comes back on screen
             next.evaluateJavascript("(function(){try{window.dispatchEvent(new Event('rsr-office-show'))}catch(e){}})()", null);
         }
         mainFrameError = false;
         hangAskedAt = 0;
         next.setVisibility(View.VISIBLE);
-        web.setVisibility(View.GONE);
+        // the hidden page keeps no keyboard open over the shown one
+        try {
+            old.clearFocus();
+            ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(old.getWindowToken(), 0);
+        } catch (Exception ignored) { }
+        old.setVisibility(View.GONE);
         web = next;
         lastUrl = next.getUrl() == null ? url : next.getUrl();
         overlay.setVisibility(View.GONE);
+        // the old page is not one of the three kept pages (an error page, or a second copy): free it, never leak it
+        if (!officeTabs.containsValue(old)) {
+            officeFailed.remove(old);
+            officeLoadedAt.remove(old);
+            root.removeView(old);
+            try { old.destroy(); } catch (Exception ignored) { }
+        }
     }
 
     @SuppressWarnings("SetJavaScriptEnabled")
@@ -223,6 +251,8 @@ public class KioskActivity extends Activity implements Core.Host {
 
             @Override
             public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) {
+                officeFailed.remove(v);
+                officeLoadedAt.put(v, SystemClock.elapsedRealtime());
                 if (v != web) return;   // office tablet: a page kept open in the background
                 mainFrameError = false;
                 loading = true;
@@ -262,7 +292,11 @@ public class KioskActivity extends Activity implements Core.Host {
 
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (!r.isForMainFrame() || v != web) return;
+                if (!r.isForMainFrame()) return;
+                if (v != web) {   // office tablet: a hidden page failed to load; it loads again when shown
+                    if (officeTabs.containsValue(v)) officeFailed.add(v);
+                    return;
+                }
                 mainFrameError = true;
                 loading = false;
                 showOverlay("Walay internet / dili ma-abli ang kiosk.\nMosulay pag-usab...\n\n(" + e.getDescription() + ")");
@@ -276,11 +310,13 @@ public class KioskActivity extends Activity implements Core.Host {
                 Log.w(TAG, "renderer gone, crash=" + d.didCrash());
                 if (v != web) {   // an old WebView we already replaced, or an office page kept open in the background
                     officeTabs.values().remove(v);
+                    officeFailed.remove(v); officeLoadedAt.remove(v);
                     root.removeView(v);
                     try { v.destroy(); } catch (Exception ignored) { }
                     return true;
                 }
                 officeTabs.values().remove(v);
+                    officeFailed.remove(v); officeLoadedAt.remove(v);
                 // Take the dead WebView out right away so nothing touches it again.
                 root.removeView(v);
                 try { v.destroy(); } catch (Exception ignored) { }
@@ -489,7 +525,13 @@ public class KioskActivity extends Activity implements Core.Host {
                     Log.w(TAG, "page not answering, reloading");
                     Core.get(KioskActivity.this).reportEvent("page froze, reloaded");
                     hangAskedAt = 0;
-                    web.reload();
+                    if (Mode.isOfficeUrl(prefs.url())) {
+                        // office tablet: one frozen page can freeze the shared page engine; start all three over
+                        buildWebView();
+                        web.loadUrl(prefs.url());
+                    } else {
+                        web.reload();
+                    }
                 } else if (hangAskedAt == 0) {
                     hangAskedAt = SystemClock.elapsedRealtime();
                     web.evaluateJavascript("1", v -> hangAskedAt = 0);
@@ -994,6 +1036,8 @@ public class KioskActivity extends Activity implements Core.Host {
         } catch (Exception ignored) { }
         for (WebView w : officeTabs.values()) if (w != web) try { w.destroy(); } catch (Exception ignored) { }
         officeTabs.clear();
+        officeFailed.clear();
+        officeLoadedAt.clear();
         if (web != null) web.destroy();
         super.onDestroy();
     }

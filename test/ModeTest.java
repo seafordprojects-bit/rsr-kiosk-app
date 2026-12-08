@@ -78,6 +78,11 @@ public class ModeTest {
         ok(Mode.officeSwitch(co, co, base + "/payroll/") == null, "a page outside the three: never a switch (the block rule handles it)");
         ok(Mode.officeSwitch(base + "/kiosk/", base + "/kiosk/", base + "/tools/") == null, "kiosk tablet: never switches (unchanged)");
         ok(Mode.officeSwitch(base + "/monitoring/index.html", base + "/monitoring/index.html", base + "/tools/") == null, "roll-call phone: never switches (unchanged)");
+        // review 2026-12-08: a kept-open page that failed to load in the background, or is hours old (new page versions
+        // would never arrive), is loaded fresh when it is shown again
+        ok(Mode.officeReloadOnSwitch(true, 1_000L, 2_000L), "kept page failed in the background: load it again when shown");
+        ok(Mode.officeReloadOnSwitch(false, 0L, 2L * 3600_000L + 1), "kept page older than 2 hours: load it again (new versions arrive)");
+        ok(!Mode.officeReloadOnSwitch(false, 0L, 30L * 60_000L), "kept page 30 minutes old: just show it (fast)");
         ok(Mode.isOfficeUrl(co), "coordinator page = office tablet");
         ok(Mode.isOfficeUrl(base + "/coordinator/index.html?x=1#y"), "coordinator page with index.html / query / hash = office tablet");
         ok(!Mode.isOfficeUrl(base + "/kiosk/"), "kiosk page is NOT an office tablet");
