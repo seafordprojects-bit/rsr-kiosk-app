@@ -67,6 +67,17 @@ public class ModeTest {
         // Browser. Its saved page is the coordinator page; it may open ONLY the coordinator page, tool issuance (tools/)
         // and material issuance. Anything else (the admin menu, payroll, kiosk, Job Monitoring) sends it back to its page.
         String co = base + "/coordinator/";
+        // owner 2026-12-08: switching Coordinator / Tools / Materials took 30 s (each tap loaded the page again);
+        // the office tablet keeps each of the three pages open and only switches between them
+        ok("tools".equals(Mode.officeFolder(base + "/tools/")) && "material-issuance".equals(Mode.officeFolder(base + "/material-issuance/?x=1"))
+           && "coordinator".equals(Mode.officeFolder(co)), "office page folder: coordinator / tools / material-issuance");
+        ok(Mode.officeFolder(base + "/kiosk/") == null && Mode.officeFolder("https://example.com/rsr-engineering/tools/") == null && Mode.officeFolder(null) == null,
+           "not an office page: no folder");
+        ok("tools".equals(Mode.officeSwitch(co, co, base + "/tools/")), "office tablet on Coordinator, tap Tools: switch to the Tools page");
+        ok(Mode.officeSwitch(co, base + "/tools/", base + "/tools/?a=1") == null, "a link inside the same page: normal navigation, no switch");
+        ok(Mode.officeSwitch(co, co, base + "/payroll/") == null, "a page outside the three: never a switch (the block rule handles it)");
+        ok(Mode.officeSwitch(base + "/kiosk/", base + "/kiosk/", base + "/tools/") == null, "kiosk tablet: never switches (unchanged)");
+        ok(Mode.officeSwitch(base + "/monitoring/index.html", base + "/monitoring/index.html", base + "/tools/") == null, "roll-call phone: never switches (unchanged)");
         ok(Mode.isOfficeUrl(co), "coordinator page = office tablet");
         ok(Mode.isOfficeUrl(base + "/coordinator/index.html?x=1#y"), "coordinator page with index.html / query / hash = office tablet");
         ok(!Mode.isOfficeUrl(base + "/kiosk/"), "kiosk page is NOT an office tablet");

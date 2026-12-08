@@ -46,6 +46,9 @@ public class KioskActivity extends Activity implements Core.Host {
 
     private FrameLayout root;
     private WebView web;
+    /** Office tablet (owner 2026-12-08): the three pages stay open, one WebView each, keyed by folder; `web` is the
+     *  one on screen. Empty on kiosk tablets and the roll-call phone (they keep their single WebView). */
+    private final java.util.Map<String, WebView> officeTabs = new java.util.HashMap<>();
     private TextView overlay;
     /** Office tablet only: plain black cover shown while the screen is dark; the first tap lifts it (owner 2026-12-07). */
     private View darkCover;
@@ -114,15 +117,59 @@ public class KioskActivity extends Activity implements Core.Host {
         web.loadUrl(prefs.url());
     }
 
-    @SuppressWarnings("SetJavaScriptEnabled")
     private void buildWebView() {
+        clearOfficeTabs();
         if (web != null) {
             root.removeView(web);
             try { web.destroy(); } catch (Exception ignored) { }
         }
         fileCb = null;   // a photo-picker answer for the old page is dropped, never delivered to a dead WebView
-        web = new WebView(this);
-        WebSettings s = web.getSettings();
+        web = createWebView();
+        root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    /** Office tablet: drop the kept-open copies of the other pages (address changed, crash, hard reload). */
+    private void clearOfficeTabs() {
+        for (WebView w : officeTabs.values()) {
+            if (w == web) continue;
+            root.removeView(w);
+            try { w.destroy(); } catch (Exception ignored) { }
+        }
+        officeTabs.clear();
+    }
+
+    /** Office tablet: show the open copy of a page (or open it once), instead of loading it again on every tap. */
+    private void switchOfficeTab(String folder, String url) {
+        if (web == null || isFinishing()) return;
+        String cur = Mode.officeFolder(web.getUrl());
+        if (cur != null) officeTabs.put(cur, web);
+        WebView next = officeTabs.get(folder);
+        if (next == web) return;
+        if (next == null) {
+            next = createWebView();
+            next.setTag(url);
+            root.addView(next, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            officeTabs.put(folder, next);
+            next.loadUrl(url);
+            loading = true;
+        } else {
+            loading = false;
+            // the page may refresh what it shows (lists, lock timers) when it comes back on screen
+            next.evaluateJavascript("(function(){try{window.dispatchEvent(new Event('rsr-office-show'))}catch(e){}})()", null);
+        }
+        mainFrameError = false;
+        hangAskedAt = 0;
+        next.setVisibility(View.VISIBLE);
+        web.setVisibility(View.GONE);
+        web = next;
+        lastUrl = next.getUrl() == null ? url : next.getUrl();
+        overlay.setVisibility(View.GONE);
+    }
+
+    @SuppressWarnings("SetJavaScriptEnabled")
+    private WebView createWebView() {
+        final WebView w = new WebView(this);
+        WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);          // localStorage: offline punches, PIN memory, device id
         s.setDatabaseEnabled(true);
@@ -137,13 +184,13 @@ public class KioskActivity extends Activity implements Core.Host {
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setUserAgentString(s.getUserAgentString() + " RSRKiosk/" + Updater.currentVersion(this));
-        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        w.setOverScrollMode(View.OVER_SCROLL_NEVER);
         // No copy/paste pop-up on long-press. The page still gets the touches (its 2 s title long-press works).
-        web.setOnLongClickListener(v -> true);
-        web.setLongClickable(false);
-        web.setHapticFeedbackEnabled(false);
+        w.setOnLongClickListener(v -> true);
+        w.setLongClickable(false);
+        w.setHapticFeedbackEnabled(false);
 
-        web.setWebViewClient(new WebViewClient() {
+        w.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 if (!allowed(r.getUrl())) return true;   // block every site that is not RSR's
@@ -157,6 +204,13 @@ public class KioskActivity extends Activity implements Core.Host {
                 }
                 // Office (coordinator) tablet: only the coordinator page, tool issuance and material issuance; any other
                 // RSR page (the admin menu behind a Home button, payroll, the kiosk) brings it back to its own page.
+                // Office tablet: Coordinator / Tools / Materials stay open; a tap between them only switches (fast).
+                final String sw = r.isForMainFrame() ? Mode.officeSwitch(prefs.url(), v.getUrl(), r.getUrl().toString()) : null;
+                if (sw != null) {
+                    final String to = r.getUrl().toString();
+                    v.post(() -> { if (web == v) switchOfficeTab(sw, to); });
+                    return true;
+                }
                 if (r.isForMainFrame() && Mode.officeBlocks(prefs.url(), r.getUrl().toString())) {
                     // Already on one of its three pages: just stay (no reload, a half-filled form is kept, no loop).
                     if (!Mode.officeBlocks(prefs.url(), v.getUrl())) return true;
@@ -169,6 +223,7 @@ public class KioskActivity extends Activity implements Core.Host {
 
             @Override
             public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) {
+                if (v != web) return;   // office tablet: a page kept open in the background
                 mainFrameError = false;
                 loading = true;
                 hangAskedAt = 0;
@@ -188,6 +243,7 @@ public class KioskActivity extends Activity implements Core.Host {
 
             @Override
             public void onPageFinished(WebView v, String url) {
+                if (v != web) return;   // office tablet: a page kept open in the background
                 loading = false;
                 hangAskedAt = 0;
                 if (url != null) lastUrl = url;
@@ -206,7 +262,7 @@ public class KioskActivity extends Activity implements Core.Host {
 
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (!r.isForMainFrame()) return;
+                if (!r.isForMainFrame() || v != web) return;
                 mainFrameError = true;
                 loading = false;
                 showOverlay("Walay internet / dili ma-abli ang kiosk.\nMosulay pag-usab...\n\n(" + e.getDescription() + ")");
@@ -218,7 +274,13 @@ public class KioskActivity extends Activity implements Core.Host {
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
                 // The page engine crashed: rebuild the WebView instead of letting Android kill the app.
                 Log.w(TAG, "renderer gone, crash=" + d.didCrash());
-                if (v != web) return true;   // an old WebView we already replaced
+                if (v != web) {   // an old WebView we already replaced, or an office page kept open in the background
+                    officeTabs.values().remove(v);
+                    root.removeView(v);
+                    try { v.destroy(); } catch (Exception ignored) { }
+                    return true;
+                }
+                officeTabs.values().remove(v);
                 // Take the dead WebView out right away so nothing touches it again.
                 root.removeView(v);
                 try { v.destroy(); } catch (Exception ignored) { }
@@ -239,9 +301,9 @@ public class KioskActivity extends Activity implements Core.Host {
         });
 
         // Roll-call phone only (owner 2026-11-14, job photos): page buttons open the phone's Camera / Gallery.
-        web.addJavascriptInterface(new PhoneBridge(), "RSRPhone");
+        w.addJavascriptInterface(new PhoneBridge(), "RSRPhone");
 
-        web.setWebChromeClient(new WebChromeClient() {
+        w.setWebChromeClient(new WebChromeClient() {
             /** Roll-call phone: <input type=file accept=image/*> opens the photo picker (photos from the gallery).
              *  Tablets: never (no file picking on a kiosk). */
             @Override
@@ -291,7 +353,7 @@ public class KioskActivity extends Activity implements Core.Host {
             }
         });
 
-        root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return w;
     }
 
     private static final int REQ_PICK = 42;
@@ -415,7 +477,7 @@ public class KioskActivity extends Activity implements Core.Host {
     }
 
     private final Runnable retry = () -> {
-        if (mainFrameError && web != null) web.loadUrl(prefs.url());
+        if (mainFrameError && web != null) web.loadUrl(web.getTag() instanceof String ? (String) web.getTag() : prefs.url());
     };
 
     /** Every minute ask the page for "1". No answer in 30 s = frozen page → reload. */
@@ -783,6 +845,8 @@ public class KioskActivity extends Activity implements Core.Host {
             // The kiosk's own reset page: clears the old cached app (refuses when offline). Punches are never touched.
             web.loadUrl(Uri.parse(url).buildUpon().path(Uri.parse(url).getPath().replaceAll("[^/]*$", "") + "reset.html").clearQuery().build().toString());
         } else if (hard) {
+            clearOfficeTabs();
+            web.setTag(null);
             web.clearCache(true);
             web.loadUrl(url);
         } else {
@@ -907,6 +971,8 @@ public class KioskActivity extends Activity implements Core.Host {
         // address changed in Settings (tablet <-> roll-call phone): refresh the lock list and the phone-only setting
         if (!prefs.inMaintenance()) Policy.applyKioskPolicies(this);
         if (web != null) {
+            clearOfficeTabs();
+            web.setTag(null);
             web.getSettings().setAllowContentAccess(prefs.phone());
             web.loadUrl(prefs.url());
         }
@@ -926,6 +992,8 @@ public class KioskActivity extends Activity implements Core.Host {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm != null && netCb != null) cm.unregisterNetworkCallback(netCb);
         } catch (Exception ignored) { }
+        for (WebView w : officeTabs.values()) if (w != web) try { w.destroy(); } catch (Exception ignored) { }
+        officeTabs.clear();
         if (web != null) web.destroy();
         super.onDestroy();
     }

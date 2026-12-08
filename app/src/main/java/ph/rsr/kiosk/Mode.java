@@ -51,6 +51,24 @@ final class Mode {
         return true;
     }
 
+    /** "coordinator" / "tools" / "material-issuance" for one of the office pages, else null. */
+    static String officeFolder(String url) {
+        String[] p = siteAndFolder(url);
+        if (p == null) return null;
+        for (String f : OFFICE_FOLDERS) if (f.equals(p[1])) return f;
+        return null;
+    }
+
+    /** Office tablet (owner 2026-12-08, "30 s to move to the other tab"): each of the three pages is kept open; a tap
+     *  that goes from one of them to ANOTHER of them switches to that page's open copy instead of loading it again.
+     *  Returns the folder to switch to, or null for a normal navigation (same page, other devices, blocked pages). */
+    static String officeSwitch(String savedUrl, String currentUrl, String target) {
+        if (!isOfficeUrl(savedUrl) || officeBlocks(savedUrl, target)) return null;
+        String to = officeFolder(target), from = officeFolder(currentUrl);
+        if (to == null || to.equals(from)) return null;
+        return to;
+    }
+
     /** No kiosk punches happen on a roll-call phone or on an office tablet (see rushBlocks). */
     static boolean noPunches(boolean phone, boolean office) { return phone || office; }
 
