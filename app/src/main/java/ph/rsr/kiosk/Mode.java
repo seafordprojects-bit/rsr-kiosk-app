@@ -139,7 +139,8 @@ final class Mode {
     }
 
     /** Minutes without a touch before the screen goes fully off; -1 = keep it on. Kiosk tablet: unchanged (night
-     *  `nightMin`, evening `eveningMin`, by day never). Warehouse tablet: 3 minutes at any hour. */
+     *  `nightMin`, evening `eveningMin`, by day never). `warehouse` = warehouse tablet ON THE CHARGER: 3 minutes at any
+     *  hour. A warehouse tablet on battery passes false and follows the kiosk rules (its heartbeat must not stop by day). */
     static int idleOffMin(boolean warehouse, boolean onHours, boolean evening, int nightMin, int eveningMin) {
         if (warehouse) return onHours ? WAREHOUSE_IDLE_OFF_MIN : Math.min(WAREHOUSE_IDLE_OFF_MIN, nightMin);
         if (!onHours) return nightMin;

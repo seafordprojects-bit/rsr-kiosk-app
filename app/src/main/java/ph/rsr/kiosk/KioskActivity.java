@@ -922,7 +922,8 @@ public class KioskActivity extends Activity implements Core.Host {
         // an employee selected, or any dialog open = a worker is mid-punch.
         web.evaluateJavascript("(function(){try{if(typeof curEmp!=='undefined'&&curEmp)return true;"
                 + "if(typeof pin!=='undefined'&&pin)return true;"
-                + "if(document.querySelector('.modal-bg.show'))return true;}catch(e){}return false;})()",
+                + "if(document.querySelector('.modal-bg.show'))return true;"
+                + "if(typeof rsrBusy==='function'&&rsrBusy())return true;}catch(e){}return false;})()",   // warehouse page (2026-12-09)
                 v -> answer.accept("true".equals(v)));
     }
 
