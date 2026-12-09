@@ -10,3 +10,11 @@ local.properties
 node_modules/
 supabase/.pgdata/
 .scratch/
+
+# Secrets seatbelt (owner 2026-12-09, PC security plan Step 7): never commit keys or env files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
