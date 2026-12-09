@@ -745,11 +745,11 @@ final class Core {
         if (prefs.inMaintenance()) return;
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         if (pm == null || !pm.isInteractive()) return;
-        // Warehouse tablet (owner 2026-12-09) and office (coordinator) tablet (owner 2026-12-10): fully off 3 min after the last touch, at any hour, but ONLY while the
+        // Warehouse tablet (owner 2026-12-09) and office (coordinator) tablet (owner 2026-12-10): fully off after the last touch (warehouse 5 min, office 3 min), at any hour, but ONLY while the
         // charger keeps it awake (Wi-Fi on, heartbeat going). On battery it keeps the kiosk rules (dark page by day),
         // so its heartbeat never stops by day and the office gets no false OFFLINE alerts (review 2026-12-09).
         boolean wh = Mode.fullyOffWhenIdle(prefs.url());
-        int limitMin = Mode.idleOffMin(wh && plugged(), onHours, onHours && inEvening(),
+        int limitMin = Mode.idleOffMin(wh && plugged() ? Mode.fullyOffMin(prefs.url()) : 0, onHours, onHours && inEvening(),
                 Config.NIGHT_IDLE_MIN, Config.EVENING_IDLE_MIN);
         if (limitMin < 0) return;
         if (idleMs() >= limitMin * 60_000L && !pageBusyNow()) {

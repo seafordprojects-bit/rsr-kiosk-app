@@ -130,7 +130,11 @@ final class Mode {
     // times a day, so the screen goes FULLY off (not just dark) after WAREHOUSE_IDLE_OFF_MIN without a touch, all day.
     // Samsung "Double tap to turn on screen" (or the side button) wakes it; on the charger Wi-Fi stays on (Awake).
 
-    static final int WAREHOUSE_IDLE_OFF_MIN = 3;
+    static final int WAREHOUSE_IDLE_OFF_MIN = 5;   // owner 2026-12-10 (was 3)
+    static final int OFFICE_IDLE_OFF_MIN = 3;      // office (coordinator) tablet, owner 2026-12-10
+
+    /** Minutes without a touch before a fully-off tablet goes off by day: warehouse 5, office 3, others 0 (not fully-off). */
+    static int fullyOffMin(String url) { return isWarehouseUrl(url) ? WAREHOUSE_IDLE_OFF_MIN : isOfficeUrl(url) ? OFFICE_IDLE_OFF_MIN : 0; }
 
     /** True when the SAVED page is the main warehouse tablet page: https://<host>/<site>/warehouse/... */
     static boolean isWarehouseUrl(String url) {
@@ -144,10 +148,10 @@ final class Mode {
     static boolean fullyOffWhenIdle(String url) { return isWarehouseUrl(url) || isOfficeUrl(url); }
 
     /** Minutes without a touch before the screen goes fully off; -1 = keep it on. Kiosk tablet: unchanged (night
-     *  `nightMin`, evening `eveningMin`, by day never). `warehouse` = warehouse tablet ON THE CHARGER: 3 minutes at any
-     *  hour. A warehouse tablet on battery passes false and follows the kiosk rules (its heartbeat must not stop by day). */
-    static int idleOffMin(boolean warehouse, boolean onHours, boolean evening, int nightMin, int eveningMin) {
-        if (warehouse) return onHours ? WAREHOUSE_IDLE_OFF_MIN : Math.min(WAREHOUSE_IDLE_OFF_MIN, nightMin);
+     *  `nightMin`, evening `eveningMin`, by day never). `offMin` > 0 = a fully-off tablet ON THE CHARGER (fullyOffMin):
+     *  that many minutes at any hour. On battery it passes 0 and follows the kiosk rules (heartbeat must not stop by day). */
+    static int idleOffMin(int offMin, boolean onHours, boolean evening, int nightMin, int eveningMin) {
+        if (offMin > 0) return onHours ? offMin : Math.min(offMin, nightMin);
         if (!onHours) return nightMin;
         if (evening) return eveningMin;
         return -1;

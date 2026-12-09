@@ -148,12 +148,15 @@ public class ModeTest {
         ok(!Mode.isWarehouseUrl(base + "/kiosk/?p=/warehouse/"), "'/warehouse/' only in the query does not count");
         ok(!Mode.isWarehouseUrl("https://evil.example/rsr-engineering/warehouse/"), "other site never = warehouse");
         ok(!Mode.isWarehouseUrl(null), "no address = not warehouse");
-        ok(Mode.idleOffMin(true, true, false, 2, 15) == 3, "warehouse, daytime: off after 3 min");
-        ok(Mode.idleOffMin(true, true, true, 2, 15) == 3, "warehouse, evening: 3 min (not the kiosk's 15)");
-        ok(Mode.idleOffMin(true, false, false, 2, 15) == 2, "warehouse, outside the schedule: the shorter night 2 min");
-        ok(Mode.idleOffMin(false, true, false, 2, 15) == -1, "kiosk, daytime: never off (unchanged)");
-        ok(Mode.idleOffMin(false, true, true, 2, 15) == 15, "kiosk, evening: 15 min (unchanged)");
-        ok(Mode.idleOffMin(false, false, false, 2, 15) == 2, "kiosk, night: 2 min (unchanged)");
+        ok(Mode.idleOffMin(Mode.fullyOffMin(wh), true, false, 2, 15) == 5, "warehouse, daytime: off after 5 min (owner 2026-12-10)");
+        ok(Mode.idleOffMin(Mode.fullyOffMin(wh), true, true, 2, 15) == 5, "warehouse, evening: 5 min (not the kiosk's 15)");
+        ok(Mode.idleOffMin(Mode.fullyOffMin(wh), false, false, 2, 15) == 2, "warehouse, outside the schedule: the shorter night 2 min");
+        ok(Mode.idleOffMin(0, true, false, 2, 15) == -1, "kiosk, daytime: never off (unchanged)");
+        ok(Mode.idleOffMin(0, true, true, 2, 15) == 15, "kiosk, evening: 15 min (unchanged)");
+        ok(Mode.idleOffMin(0, false, false, 2, 15) == 2, "kiosk, night: 2 min (unchanged)");
+        ok(Mode.fullyOffMin(base + "/kiosk/") == 0, "kiosk tablet: not a fully-off tablet");
+        ok(Mode.fullyOffMin(base + "/coordinator/") == 3, "office (coordinator) tablet: still 3 min");
+        ok(Mode.idleOffMin(Mode.fullyOffMin(base + "/coordinator/"), true, false, 2, 15) == 3, "office, daytime: off after 3 min (unchanged)");
 
         // Office (coordinator) tablet (owner 2026-12-10, mounted in the yard): same as the warehouse tablet - fully off
         // when idle on the charger, woken by double tap / side button, report wake-ups never light it
