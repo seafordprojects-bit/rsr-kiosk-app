@@ -125,6 +125,28 @@ final class Mode {
         return new String[]{ seg[0], seg[1] };
     }
 
+    // ---- MAIN WAREHOUSE tablet (owner 2026-12-09) ----
+    // The owner's house warehouse tablet runs this same app on the warehouse page (.../warehouse/). It is used a few
+    // times a day, so the screen goes FULLY off (not just dark) after WAREHOUSE_IDLE_OFF_MIN without a touch, all day.
+    // Samsung "Double tap to turn on screen" (or the side button) wakes it; on the charger Wi-Fi stays on (Awake).
+
+    static final int WAREHOUSE_IDLE_OFF_MIN = 3;
+
+    /** True when the SAVED page is the main warehouse tablet page: https://<host>/<site>/warehouse/... */
+    static boolean isWarehouseUrl(String url) {
+        String[] p = siteAndFolder(url);
+        return p != null && "warehouse".equals(p[1]);
+    }
+
+    /** Minutes without a touch before the screen goes fully off; -1 = keep it on. Kiosk tablet: unchanged (night
+     *  `nightMin`, evening `eveningMin`, by day never). Warehouse tablet: 3 minutes at any hour. */
+    static int idleOffMin(boolean warehouse, boolean onHours, boolean evening, int nightMin, int eveningMin) {
+        if (warehouse) return onHours ? WAREHOUSE_IDLE_OFF_MIN : Math.min(WAREHOUSE_IDLE_OFF_MIN, nightMin);
+        if (!onHours) return nightMin;
+        if (evening) return eveningMin;
+        return -1;
+    }
+
     /** Never let these out of the lock, even if one handles a camera/gallery intent. */
     private static final java.util.Set<String> NEVER = new java.util.HashSet<>(java.util.Arrays.asList(
             "com.android.settings", "com.android.vending", "com.android.chrome", "com.google.android.googlequicksearchbox",

@@ -938,6 +938,8 @@ public class KioskActivity extends Activity implements Core.Host {
         web.evaluateJavascript("(function(){try{if(typeof screenBlack!=='undefined'&&screenBlack){"
                 + "if(typeof wakeScreen==='function')wakeScreen();}"
                 + "else if(typeof resetDimTimer==='function')resetDimTimer();}catch(e){}})()", null);
+        // warehouse/index.html (owner 2026-12-09): its black screen listens for this; other pages ignore it
+        web.evaluateJavascript("(function(){try{window.dispatchEvent(new Event('rsr-wake'))}catch(e){}})()", null);
     }
 
     static final String EXTRA_WAKE = "wake";
