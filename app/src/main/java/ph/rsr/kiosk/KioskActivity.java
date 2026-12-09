@@ -811,7 +811,7 @@ public class KioskActivity extends Activity implements Core.Host {
         int act = ev.getActionMasked();
         // Office tablet, dark: this tap only lights the screen; the page never sees it (no button pressed by accident).
         // Decided afresh on every DOWN, so a lost UP can never leave a later tap swallowed (review 2026-12-07).
-        if (act == MotionEvent.ACTION_DOWN) swallowGesture = Mode.wakeTapSwallowed(prefs.office(), backlightLow);
+        if (act == MotionEvent.ACTION_DOWN) swallowGesture = Mode.wakeTapSwallowed(prefs.office() || Mode.isWarehouseUrl(prefs.url()), backlightLow);   // warehouse too (2026-12-10: no black cover any more)
         if (backlightLow || !awakeLit) setBacklightLow(false);   // a hand: full brightness (night punch photos)
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
             float zone = 90 * getResources().getDisplayMetrics().density;
