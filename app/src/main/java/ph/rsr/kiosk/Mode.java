@@ -138,6 +138,11 @@ final class Mode {
         return p != null && "warehouse".equals(p[1]);
     }
 
+    /** Screen goes FULLY off when idle on the charger (Wi-Fi stays on, heartbeat goes on), woken by Samsung "Double tap
+     *  to turn on screen" or the side button, and report wake-ups never light it: the main warehouse tablet (2026-12-09)
+     *  and the office (coordinator) tablet (owner 2026-12-10: mounted in the yard, used only when someone needs it). */
+    static boolean fullyOffWhenIdle(String url) { return isWarehouseUrl(url) || isOfficeUrl(url); }
+
     /** Minutes without a touch before the screen goes fully off; -1 = keep it on. Kiosk tablet: unchanged (night
      *  `nightMin`, evening `eveningMin`, by day never). `warehouse` = warehouse tablet ON THE CHARGER: 3 minutes at any
      *  hour. A warehouse tablet on battery passes false and follows the kiosk rules (its heartbeat must not stop by day). */

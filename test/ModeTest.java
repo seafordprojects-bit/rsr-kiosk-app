@@ -154,6 +154,15 @@ public class ModeTest {
         ok(Mode.idleOffMin(false, true, false, 2, 15) == -1, "kiosk, daytime: never off (unchanged)");
         ok(Mode.idleOffMin(false, true, true, 2, 15) == 15, "kiosk, evening: 15 min (unchanged)");
         ok(Mode.idleOffMin(false, false, false, 2, 15) == 2, "kiosk, night: 2 min (unchanged)");
+
+        // Office (coordinator) tablet (owner 2026-12-10, mounted in the yard): same as the warehouse tablet - fully off
+        // when idle on the charger, woken by double tap / side button, report wake-ups never light it
+        ok(Mode.fullyOffWhenIdle(base + "/coordinator/"), "coordinator tablet: screen fully off when idle");
+        ok(Mode.fullyOffWhenIdle(wh), "warehouse tablet: still fully off when idle");
+        ok(!Mode.fullyOffWhenIdle(base + "/kiosk/"), "kiosk tablet: unchanged (page goes black, screen stays on by day)");
+        ok(!Mode.fullyOffWhenIdle(base + "/monitoring/roll-call.html"), "roll-call phone: unchanged");
+        ok(!Mode.fullyOffWhenIdle(base + "/tools/"), "a saved Tools address is not an office tablet");
+        ok(!Mode.fullyOffWhenIdle(null), "no address: unchanged");
         System.out.println(passes + " passed, " + fails + " failed");
         if (fails > 0) System.exit(1);
     }

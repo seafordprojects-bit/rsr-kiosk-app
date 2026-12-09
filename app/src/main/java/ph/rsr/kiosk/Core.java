@@ -196,7 +196,7 @@ final class Core {
         }
         // Warehouse tablet (review 2026-12-09): its screen is really off by day, so this wake WOULD light it (6 times a
         // day, camera on, nobody there). Only bring the app to the front; the CPU lock above covers the push.
-        if (Mode.isWarehouseUrl(prefs.url())) bringToFront(); else wakeScreen();
+        if (Mode.fullyOffWhenIdle(prefs.url())) bringToFront(); else wakeScreen();
         main.postDelayed(() -> { Host h = host.get(); if (h != null) { if (!h.pageOk()) h.reloadPage(false); else h.nudgePage(); } }, 3000);
         // a second push 30 s later, after Wi-Fi has had time to reconnect from sleep
         main.postDelayed(() -> { Host h = host.get(); if (h != null) h.nudgePage(); }, 33_000);
@@ -745,16 +745,16 @@ final class Core {
         if (prefs.inMaintenance()) return;
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         if (pm == null || !pm.isInteractive()) return;
-        // Warehouse tablet (owner 2026-12-09): fully off 3 min after the last touch, at any hour, but ONLY while the
+        // Warehouse tablet (owner 2026-12-09) and office (coordinator) tablet (owner 2026-12-10): fully off 3 min after the last touch, at any hour, but ONLY while the
         // charger keeps it awake (Wi-Fi on, heartbeat going). On battery it keeps the kiosk rules (dark page by day),
         // so its heartbeat never stops by day and the office gets no false OFFLINE alerts (review 2026-12-09).
-        boolean wh = Mode.isWarehouseUrl(prefs.url());
+        boolean wh = Mode.fullyOffWhenIdle(prefs.url());
         int limitMin = Mode.idleOffMin(wh && plugged(), onHours, onHours && inEvening(),
                 Config.NIGHT_IDLE_MIN, Config.EVENING_IDLE_MIN);
         if (limitMin < 0) return;
         if (idleMs() >= limitMin * 60_000L && !pageBusyNow()) {
             synchronized (this) { if (isOnHours() != onHours) return; }   // an ON alarm came in meanwhile
-            screenOff(wh && onHours ? "warehouse idle" : onHours ? "evening idle" : "after hours");
+            screenOff(wh && onHours ? (prefs.office() ? "office idle" : "warehouse idle") : onHours ? "evening idle" : "after hours");
         }
     }
 
@@ -1006,11 +1006,11 @@ final class Core {
                         if (prefs.sleeping()) {
                             bg.post(() -> exitSleep("screen turned on"));
                             // warehouse: woken from deep sleep by a double tap -> page awake too (review 2026-12-09)
-                            if (Mode.isWarehouseUrl(prefs.url())) main.postDelayed(() -> { Host h = host.get(); if (h != null) h.wakeAndBrighten(); }, 2000);
+                            if (Mode.fullyOffWhenIdle(prefs.url())) main.postDelayed(() -> { Host h = host.get(); if (h != null) h.wakeAndBrighten(); }, 2000);
                         }
                         // Warehouse tablet woken by a double tap / the side button: full brightness and the page's black
                         // screen lifted at once (no 3 taps needed after a real screen-off). Kiosk tablets: unchanged.
-                        else if (Mode.isWarehouseUrl(prefs.url())) {
+                        else if (Mode.fullyOffWhenIdle(prefs.url())) {
                             Host h = host.get(); if (h != null) h.wakeAndBrighten();   // also restarts the idle count
                         }
                         return;
