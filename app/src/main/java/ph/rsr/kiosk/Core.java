@@ -1005,10 +1005,10 @@ final class Core {
                     if (Intent.ACTION_SCREEN_ON.equals(a)) {   // power button / anyone: a sleeping kiosk wakes at once
                         if (prefs.sleeping()) {
                             bg.post(() -> exitSleep("screen turned on"));
-                            // warehouse: woken from deep sleep by a double tap -> page awake too (review 2026-12-09)
+                            // warehouse / office: woken from deep sleep by a double tap -> page awake too (review 2026-12-09)
                             if (Mode.fullyOffWhenIdle(prefs.url())) main.postDelayed(() -> { Host h = host.get(); if (h != null) h.wakeAndBrighten(); }, 2000);
                         }
-                        // Warehouse tablet woken by a double tap / the side button: full brightness and the page's black
+                        // Warehouse / office tablet woken by a double tap / the side button: full brightness and the page's black
                         // screen lifted at once (no 3 taps needed after a real screen-off). Kiosk tablets: unchanged.
                         else if (Mode.fullyOffWhenIdle(prefs.url())) {
                             Host h = host.get(); if (h != null) h.wakeAndBrighten();   // also restarts the idle count
@@ -1021,6 +1021,13 @@ final class Core {
                     PowerLog.setUnpluggedSince(ctx, on ? 0L : System.currentTimeMillis());
                     applyAwake();
                     if (on && prefs.sleeping()) bg.post(() -> exitSleep("power back"));
+                    // Warehouse / office tablet fully off when the power is cut (yard generator, review 2026-12-10): off the
+                    // charger it must follow the battery rules (screen on, dark by day) or it deep-sleeps and the office
+                    // gets false OFFLINE alerts. Light it once; its own dark timer then takes over.
+                    if (!on && !prefs.sleeping() && Mode.fullyOffWhenIdle(prefs.url()) && isOnHours()) {
+                        PowerManager pmx = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+                        if (pmx != null && !pmx.isInteractive()) bg.post(Core.this::wakeScreenChecked);
+                    }
                 }
             };
             if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED);

@@ -931,7 +931,7 @@ public class KioskActivity extends Activity implements Core.Host {
     public void wakeAndBrighten() {
         lastTouchAt = SystemClock.elapsedRealtime();   // the dark timer (5 min kiosk, 2 min office) starts again, like a touch
         Core.get(this).touched();   // and the night / evening idle screen-off counts from now, not from the last real touch
-        if (backlightLow) setBacklightLow(false);
+        if (backlightLow || !awakeLit) setBacklightLow(false);   // full brightness also after a restart (review 2026-12-10)
         if (web == null || mainFrameError) return;
         // kiosk/index.html's own black screen, lifted ONLY when it is black (nobody can be mid-punch behind it).
         // An awake page just restarts its dim timer: its wakeScreen() re-checks the camera, which must never

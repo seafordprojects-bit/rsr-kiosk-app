@@ -179,6 +179,11 @@ address and switches to **office mode** by itself (app build with office mode or
 4. In the hidden settings (section 8) set **Kiosk page address** to
    `https://seafordprojects-bit.github.io/rsr-engineering/coordinator/` and Save.
 5. The coordinator page opens. Sign in with the yard account (carmen@ or mandaue@), not the admin account.
+6. Screen (owner 2026-12-10, same as the warehouse tablet): on the charger the screen goes FULLY off 3 minutes after
+   the last touch (Wi-Fi and the page keep running, so saves still send). Turn on the Samsung setting so one double
+   tap wakes it: tap the top-right corner 5 times to open the hidden settings, then **Settings -> Advanced features ->
+   Motions and gestures -> Double tap to turn on screen** ON. The side button also wakes it. On battery (power cut) it
+   keeps the old behaviour: screen on, black after 2 minutes.
 
 ### Check (visual confirmation)
 - The coordinator page shows, with the bar **Coordinator / Tools / Materials** at the bottom.
