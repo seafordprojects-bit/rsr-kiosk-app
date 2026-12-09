@@ -139,6 +139,21 @@ public class ModeTest {
         // the lock itself is the kiosk tablet's: only the RSR app, no Home button, no camera app
         ok(Mode.lockPackages("ph.rsr.kiosk", false, media).length == 1 && !Mode.phoneHomeButton(false), "office tablet: locked to the RSR app like a kiosk tablet");
 
+        // Main warehouse tablet (owner 2026-12-09): fully off 3 min after the last touch, any hour
+        String wh = base + "/warehouse/";
+        ok(Mode.isWarehouseUrl(wh), "warehouse page = warehouse tablet");
+        ok(Mode.isWarehouseUrl(base + "/warehouse/index.html?x=1"), "warehouse index with a query = warehouse tablet");
+        ok(!Mode.isWarehouseUrl(base + "/kiosk/"), "kiosk = not warehouse");
+        ok(!Mode.isWarehouseUrl(base + "/material-issuance/"), "yard material issuance = not warehouse");
+        ok(!Mode.isWarehouseUrl(base + "/kiosk/?p=/warehouse/"), "'/warehouse/' only in the query does not count");
+        ok(!Mode.isWarehouseUrl("https://evil.example/rsr-engineering/warehouse/"), "other site never = warehouse");
+        ok(!Mode.isWarehouseUrl(null), "no address = not warehouse");
+        ok(Mode.idleOffMin(true, true, false, 2, 15) == 3, "warehouse, daytime: off after 3 min");
+        ok(Mode.idleOffMin(true, true, true, 2, 15) == 3, "warehouse, evening: 3 min (not the kiosk's 15)");
+        ok(Mode.idleOffMin(true, false, false, 2, 15) == 2, "warehouse, outside the schedule: the shorter night 2 min");
+        ok(Mode.idleOffMin(false, true, false, 2, 15) == -1, "kiosk, daytime: never off (unchanged)");
+        ok(Mode.idleOffMin(false, true, true, 2, 15) == 15, "kiosk, evening: 15 min (unchanged)");
+        ok(Mode.idleOffMin(false, false, false, 2, 15) == 2, "kiosk, night: 2 min (unchanged)");
         System.out.println(passes + " passed, " + fails + " failed");
         if (fails > 0) System.exit(1);
     }

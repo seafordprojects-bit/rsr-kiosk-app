@@ -743,10 +743,10 @@ final class Core {
         if (prefs.inMaintenance()) return;
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         if (pm == null || !pm.isInteractive()) return;
-        int limitMin;
-        if (!onHours) limitMin = Config.NIGHT_IDLE_MIN;
-        else if (inEvening()) limitMin = Config.EVENING_IDLE_MIN;
-        else return;
+        // Warehouse tablet (owner 2026-12-09): fully off 3 min after the last touch, at any hour (see Mode.idleOffMin).
+        int limitMin = Mode.idleOffMin(Mode.isWarehouseUrl(prefs.url()), onHours, onHours && inEvening(),
+                Config.NIGHT_IDLE_MIN, Config.EVENING_IDLE_MIN);
+        if (limitMin < 0) return;
         if (idleMs() >= limitMin * 60_000L && !pageBusyNow()) {
             synchronized (this) { if (isOnHours() != onHours) return; }   // an ON alarm came in meanwhile
             screenOff(onHours ? "evening idle" : "after hours");
@@ -999,6 +999,12 @@ final class Core {
                     String a = i.getAction();
                     if (Intent.ACTION_SCREEN_ON.equals(a)) {   // power button / anyone: a sleeping kiosk wakes at once
                         if (prefs.sleeping()) bg.post(() -> exitSleep("screen turned on"));
+                        // Warehouse tablet woken by a double tap / the side button: full brightness and the page's black
+                        // screen lifted at once (no 3 taps needed after a real screen-off). Kiosk tablets: unchanged.
+                        else if (Mode.isWarehouseUrl(prefs.url())) {
+                            touched();
+                            Host h = host.get(); if (h != null) h.wakeAndBrighten();
+                        }
                         return;
                     }
                     if (Intent.ACTION_SHUTDOWN.equals(a)) { PowerLog.add(ctx, "shutdown", batteryPct()); return; }
