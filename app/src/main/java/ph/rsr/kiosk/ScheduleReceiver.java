@@ -9,6 +9,7 @@ public class ScheduleReceiver extends BroadcastReceiver {
     static final String ACTION_MAINT_END = "ph.rsr.kiosk.MAINT_END";
     static final String ACTION_REPORT_WAKE = "ph.rsr.kiosk.REPORT_WAKE";
     static final String ACTION_UPDATE = "ph.rsr.kiosk.UPDATE";
+    static final String ACTION_MIDDAY = "ph.rsr.kiosk.MIDDAY";   // 12:30 status / update wake (office + warehouse tablets)
     static final String ACTION_CHECKIN = "ph.rsr.kiosk.CHECKIN";
     static final String ACTION_SLEEP_WAKE = "ph.rsr.kiosk.SLEEP_WAKE";       // holiday sleep: 7:00 / plan end
     static final String ACTION_SLEEP_REPORT = "ph.rsr.kiosk.SLEEP_REPORT";   // holiday sleep: 12-hour report
@@ -21,6 +22,7 @@ public class ScheduleReceiver extends BroadcastReceiver {
         if (ACTION_MAINT_END.equals(i.getAction())) core.maintenanceAlarm();
         else if (ACTION_REPORT_WAKE.equals(i.getAction())) core.reportWake();
         else if (ACTION_UPDATE.equals(i.getAction())) core.updateAlarm();
+        else if (ACTION_MIDDAY.equals(i.getAction())) core.middayAlarm();
         else if (ACTION_CHECKIN.equals(i.getAction())) core.checkinAlarm();
         else if (ACTION_SLEEP_WAKE.equals(i.getAction())) core.sleepWakeAlarm();
         else if (ACTION_SLEEP_REPORT.equals(i.getAction())) core.sleepReportAlarm();

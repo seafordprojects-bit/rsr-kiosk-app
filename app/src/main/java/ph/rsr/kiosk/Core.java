@@ -234,6 +234,7 @@ final class Core {
         scheduleNextAlarm();
         scheduleReportAlarm();
         scheduleUpdateAlarm();
+        scheduleMiddayAlarm();
         scheduleCheckin();
         watchCalls();
     }
@@ -421,6 +422,50 @@ final class Core {
         Intent i = new Intent(ctx, ScheduleReceiver.class).setAction(ScheduleReceiver.ACTION_UPDATE);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, 10, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt("01:00"), pi);
+    }
+
+    /** 12:30 every day (owner 2026-12-10): office / warehouse tablet status and update wake. See Mode.middayWake. */
+    void scheduleMiddayAlarm() {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent i = new Intent(ctx, ScheduleReceiver.class).setAction(ScheduleReceiver.ACTION_MIDDAY);
+        PendingIntent pi = PendingIntent.getBroadcast(ctx, 12, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (!Mode.middayWake(prefs.url(), prefs.phone())) { am.cancel(pi); return; }
+        boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt(Mode.MIDDAY_WAKE_AT), pi);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt(Mode.MIDDAY_WAKE_AT), pi);
+    }
+
+    /** Processor + Wi-Fi for 5 minutes, the screen left as it is: report, office commands, waiting saves, a new page
+     *  version (reload only when nobody used it for 3 minutes and the page is not busy), a new app build. Holiday
+     *  sleep keeps its own 12-hour report and is not woken. */
+    void middayAlarm() {
+        scheduleMiddayAlarm();   // tomorrow
+        if (prefs.sleeping() || !Mode.middayWake(prefs.url(), prefs.phone())) return;
+        Log.i(TAG, "12:30 status / update wake");
+        WifiManager.WifiLock w = null;
+        try {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rsr:midday").acquire(Mode.MIDDAY_WAKE_MS);
+            WifiManager wm = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) { w = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "rsr:midday-wifi"); w.setReferenceCounted(false); w.acquire(); }
+        } catch (Exception e) { Log.w(TAG, "midday wake locks", e); }
+        final WifiManager.WifiLock wl = w;
+        bg.postDelayed(() -> { try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception ignored) { } }, Mode.MIDDAY_WAKE_MS);
+        reportEvent("12:30 status wake");
+        bg.postDelayed(this::beat, 20_000);   // give Wi-Fi time to wake
+        main.postDelayed(() -> { Host h = host.get(); if (h != null) { if (!h.pageOk()) h.reloadPage(false); else h.nudgePage(); } }, 25_000);
+        // only with a working internet (the 20 s report went through): a reload with no internet could lose the page
+        bg.postDelayed(() -> {   // a new page version: load it, but never under someone using the tablet
+            if (prefs.lastBeatStatus().startsWith("ok") && safeNow(3 * 60)) reloadViaHost(false);
+        }, 40_000);
+        bg.postDelayed(() -> {   // a new app build (normally 01:00): only when nobody used it for 3 minutes
+            if (!prefs.lastBeatStatus().startsWith("ok") || !safeNow(3 * 60)) return;
+            String r = Updater.checkAndInstall(ctx, () -> safeNow(3 * 60));
+            if (r.startsWith("installing") || r.startsWith("up to date") || r.startsWith("no release")) prefs.setLastUpdateCheck(System.currentTimeMillis());
+            if (r.startsWith("installing")) reportEvent(r);
+        }, 90_000);
+        bg.postDelayed(this::beat, 4 * 60_000L);   // report the new versions before the 5 minutes end
     }
 
     void updateAlarm() {
