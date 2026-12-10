@@ -42,6 +42,13 @@ public class AwakeTest {
 
         aw.apply(true, false);
         ok(cpu.held && wifi.held, "plugged in: processor and Wi-Fi kept awake (heartbeat + commands keep arriving with the screen off)");
+        // owner 2026-12-10: the warehouse / office tablet goes fully off on battery too; during its on-hours it keeps
+        // reporting (no false OFFLINE alerts), so processor + Wi-Fi stay awake while the battery is above 20 %
+        ok(Awake.keepNetOnBattery(true, true, 80), "fully-off tablet on battery, on-hours, 80 %: keep reporting");
+        ok(!Awake.keepNetOnBattery(true, true, 20), "... 20 % or less: let it sleep (keep the battery for later)");
+        ok(!Awake.keepNetOnBattery(true, false, 80), "... outside the schedule: let it sleep (hourly check-in only)");
+        ok(!Awake.keepNetOnBattery(false, true, 80), "kiosk tablet / roll-call phone: unchanged (nothing held on battery)");
+        ok(!Awake.keepNetOnBattery(true, true, -1), "battery level unknown: safe side, nothing held");
         ok(!screen.held, "plugged in: the screen is NOT forced on (night schedule still turns it off)");
 
         aw.apply(true, false); aw.apply(true, false);

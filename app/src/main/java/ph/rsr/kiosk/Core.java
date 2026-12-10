@@ -298,8 +298,8 @@ final class Core {
     }
 
     // ---- build-6: hourly check-in while the screen is off on battery ----------------------------
-    // On the charger the tablet stays reachable (Awake). On battery with the screen off (Carmen at night, generator
-    // off) it falls into deep sleep and the office's commands wait until morning (found 2026-11-04). Every hour an
+    // On the charger the tablet stays reachable (Awake); so does a warehouse / office tablet on battery inside its hours
+    // (owner 2026-12-10). On battery with the screen off otherwise (Carmen at night, generator off) it falls into deep sleep and the office's commands wait until morning (found 2026-11-04). Every hour an
     // alarm wakes it for about 45 s: report, pick up a command, send waiting telco texts. Phone: never (battery).
 
     void scheduleCheckin() {
@@ -317,6 +317,7 @@ final class Core {
     void checkinAlarm() {
         scheduleCheckin();
         if (prefs.phone() || prefs.sleeping()) return;   // holiday sleep: its own 12-hour report instead
+        applyAwake();   // a warehouse / office tablet asleep on battery inside its hours keeps the network awake again (Awake)
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         boolean asleep = pm != null && !pm.isInteractive();
         if (!asleep || plugged()) return;   // screen on or on the charger: the normal 1-minute loop is running
@@ -982,7 +983,10 @@ final class Core {
     /** Any thread. Inputs are read and applied under one lock, so two threads never apply out of order. */
     void applyAwake() {
         synchronized (awakeGate) {
-            try { awake().apply(plugged(), prefs.inMaintenance()); } catch (Exception e) { Log.w(TAG, "awake", e); }
+            try {
+                boolean net = plugged() || Awake.keepNetOnBattery(Mode.fullyOffWhenIdle(prefs.url()), isOnHours(), batteryPct());
+                awake().apply(net, prefs.inMaintenance());
+            } catch (Exception e) { Log.w(TAG, "awake", e); }
         }
     }
 

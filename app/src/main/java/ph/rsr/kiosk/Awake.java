@@ -7,6 +7,9 @@ package ph.rsr.kiosk;
  *  - Plugged in: processor + Wi-Fi stay awake, so the heartbeat and remote commands keep working with
  *    the screen off (night schedule, maintenance). The screen itself is NOT forced on.
  *  - On battery (Carmen with the generator off): nothing is held, so the battery is never drained by us.
+ *    Exception (owner 2026-12-10): the warehouse / office tablet turns its screen fully off on battery too, so during
+ *    its on-hours, above 20 % battery, processor + Wi-Fi stay awake (keepNetOnBattery): it keeps reporting (no false
+ *    OFFLINE alerts), office commands and waiting saves still go. The screen, not these locks, is the big drain.
  *  - Maintenance (10 min, office in Android settings): screen, processor and Wi-Fi stay on even on battery,
  *    so Android's own screen timeout cannot cut the tablet off mid-fix.
  *
@@ -47,6 +50,10 @@ final class Awake {
      *  flashes white before a dark photo (kiosk v2026-11-26a). Roll-call phone: the phone's own setting (-1 =
      *  WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE). Dark after 5 min (1 %) is unchanged. */
     static float awakeBrightness(boolean phone) { return phone ? -1.0f : 1.0f; }
+
+    static boolean keepNetOnBattery(boolean fullyOffTablet, boolean onHours, int batteryPct) {
+        return fullyOffTablet && onHours && batteryPct > 20;
+    }
 
     synchronized void apply(boolean plugged, boolean maintenance) {
         boolean net = plugged || maintenance;

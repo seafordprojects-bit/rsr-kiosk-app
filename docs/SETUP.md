@@ -184,7 +184,7 @@ address and switches to **office mode** by itself (app build with office mode or
    tap wakes it: tap the top-right corner 5 times to open the hidden settings, then **Settings -> Advanced features ->
    Motions and gestures -> Double tap to turn on screen** ON. The side button also wakes it. On battery (brownout /
    power cut, owner 2026-12-10) it goes fully off the same way: it lights once when the power goes, then off again
-   after 3 minutes; it still reports to the office from time to time while it sleeps. The warehouse tablet does the
+   after 3 minutes; inside its working hours it keeps Wi-Fi on and keeps reporting to the office (above 20 % battery). The warehouse tablet does the
    same after 5 minutes.
 
 ### Check (visual confirmation)

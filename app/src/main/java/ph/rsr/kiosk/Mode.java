@@ -128,7 +128,7 @@ final class Mode {
     // ---- MAIN WAREHOUSE tablet (owner 2026-12-09) ----
     // The owner's house warehouse tablet runs this same app on the warehouse page (.../warehouse/). It is used a few
     // times a day, so the screen goes FULLY off (not just dark) after WAREHOUSE_IDLE_OFF_MIN without a touch, all day.
-    // Samsung "Double tap to turn on screen" (or the side button) wakes it; on the charger Wi-Fi stays on (Awake).
+    // Samsung "Double tap to turn on screen" (or the side button) wakes it; Wi-Fi stays on (Awake: charger, or battery inside its hours).
 
     static final int WAREHOUSE_IDLE_OFF_MIN = 5;   // owner 2026-12-10 (was 3)
     static final int OFFICE_IDLE_OFF_MIN = 3;      // office (coordinator) tablet, owner 2026-12-10
@@ -149,13 +149,13 @@ final class Mode {
 
     /** Fully-off limit right now (0 = this tablet is never fully off by day). Owner 2026-12-10: the warehouse and office
      *  tablets go fully off on battery too (brownout / power cut: the yard router is down anyway, so a lit screen only
-     *  drains the battery); a double tap or the side button opens it. While asleep on battery the check-in alarm still
-     *  reports to the office (Core.checkinAlarm). `plugged` is kept for the caller's readability only. */
+     *  drains the battery); a double tap or the side button opens it. Inside its hours, above 20 % battery, it keeps
+     *  processor + Wi-Fi awake and keeps reporting (Awake.keepNetOnBattery). `plugged` is kept for the caller's readability only. */
     static int offMinNow(String url, boolean plugged) { return fullyOffMin(url); }
 
     /** Minutes without a touch before the screen goes fully off; -1 = keep it on. Kiosk tablet: unchanged (night
-     *  `nightMin`, evening `eveningMin`, by day never). `offMin` > 0 = a fully-off tablet ON THE CHARGER (fullyOffMin):
-     *  that many minutes at any hour. On battery it passes 0 and follows the kiosk rules (heartbeat must not stop by day). */
+     *  `nightMin`, evening `eveningMin`, by day never). `offMin` > 0 = a fully-off tablet (fullyOffMin), on the
+     *  charger or on battery (owner 2026-12-10): that many minutes at any hour. */
     static int idleOffMin(int offMin, boolean onHours, boolean evening, int nightMin, int eveningMin) {
         if (offMin > 0) return onHours ? offMin : Math.min(offMin, nightMin);
         if (!onHours) return nightMin;
