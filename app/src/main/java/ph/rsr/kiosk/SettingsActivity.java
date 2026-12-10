@@ -113,7 +113,7 @@ public class SettingsActivity extends Activity {
             // Roll-call phone: leave the saved tablet schedule alone (an unticked box here must never turn
             // a later kiosk's night schedule off).
             if (!Mode.isPhoneUrl(u)) core.applyScheduleArg(sched.isChecked() ? on.getText().toString().trim() + "-" + off.getText().toString().trim() : "off");
-            if (urlChanged) { core.scheduleNextAlarm(); core.scheduleReportAlarm(); }   // phone <-> kiosk: re-plan wake-ups
+            if (urlChanged) { core.scheduleNextAlarm(); core.scheduleReportAlarm(); core.scheduleMiddayAlarm(); }   // phone <-> kiosk <-> office / warehouse: re-plan wake-ups
             core.beatSoon();
             toast("Saved");
             if (urlChanged) startActivity(new Intent(this, KioskActivity.class).putExtra("reload_url", true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));

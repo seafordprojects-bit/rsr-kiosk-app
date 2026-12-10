@@ -154,8 +154,8 @@ final class Mode {
     static int offMinNow(String url, boolean plugged) { return fullyOffMin(url); }
 
     /** Daily status / update wake (owner 2026-12-10): 12:30, 5 minutes, processor + Wi-Fi only (the screen stays as
-     *  it is). The tablet reports, picks up office commands, sends waiting saves, loads a new page version and installs
-     *  a new app build if one is out. Only the fully-off tablets (warehouse, office): never the kiosk (lunch punches)
+     *  it is). The tablet reports, picks up office commands, sends waiting saves and installs a new app build if one
+     *  is out (a new page version arrives by the app's own reload after a deploy). Only the fully-off tablets (warehouse, office): never the kiosk (lunch punches)
      *  or the roll-call phone. */
     static final String MIDDAY_WAKE_AT = "12:30";
     static final long MIDDAY_WAKE_MS = 5 * 60_000L;

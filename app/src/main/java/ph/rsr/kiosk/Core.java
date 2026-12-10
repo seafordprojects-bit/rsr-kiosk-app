@@ -436,33 +436,34 @@ final class Core {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt(Mode.MIDDAY_WAKE_AT), pi);
     }
 
-    /** Processor + Wi-Fi for 5 minutes, the screen left as it is: report, office commands, waiting saves, a new page
-     *  version (reload only when nobody used it for 3 minutes and the page is not busy), a new app build. Holiday
-     *  sleep keeps its own 12-hour report and is not woken. */
+    /** Processor + Wi-Fi for 5 minutes, the screen left as it is: report, office commands, waiting saves, a new app
+     *  build. A new PAGE version needs no reload here: the app already reloads the page after a deploy while awake, and
+     *  a reload could wipe a half-filled coordinator form (review 2026-12-10). Holiday sleep keeps its own 12-hour
+     *  report; on battery at 20 % or less it is skipped (the battery is kept for the morning, like the check-in). */
     void middayAlarm() {
         scheduleMiddayAlarm();   // tomorrow
         if (prefs.sleeping() || !Mode.middayWake(prefs.url(), prefs.phone())) return;
+        if (!plugged() && batteryPct() >= 0 && batteryPct() <= 20) return;
         Log.i(TAG, "12:30 status / update wake");
+        try {   // a little longer than the Wi-Fi lock, so the processor is still awake when that one is let go
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rsr:midday").acquire(Mode.MIDDAY_WAKE_MS + 15_000L);
+        } catch (Exception e) { Log.w(TAG, "midday wake lock", e); }
         WifiManager.WifiLock w = null;
         try {
-            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-            pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rsr:midday").acquire(Mode.MIDDAY_WAKE_MS);
             WifiManager wm = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             if (wm != null) { w = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "rsr:midday-wifi"); w.setReferenceCounted(false); w.acquire(); }
-        } catch (Exception e) { Log.w(TAG, "midday wake locks", e); }
+        } catch (Exception e) { Log.w(TAG, "midday wifi lock", e); }
         final WifiManager.WifiLock wl = w;
-        bg.postDelayed(() -> { try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception ignored) { } }, Mode.MIDDAY_WAKE_MS);
-        reportEvent("12:30 status wake");
+        // let go on the main thread (the background thread can be busy for minutes with a command or a download)
+        main.postDelayed(() -> { try { if (wl != null && wl.isHeld()) wl.release(); } catch (Exception ignored) { } }, Mode.MIDDAY_WAKE_MS);
+        if (pendingEvent == null) reportEvent("12:30 status wake");   // never over an event still waiting to be sent
         bg.postDelayed(this::beat, 20_000);   // give Wi-Fi time to wake
         main.postDelayed(() -> { Host h = host.get(); if (h != null) { if (!h.pageOk()) h.reloadPage(false); else h.nudgePage(); } }, 25_000);
-        // only with a working internet (the 20 s report went through): a reload with no internet could lose the page
-        bg.postDelayed(() -> {   // a new page version: load it, but never under someone using the tablet
-            if (prefs.lastBeatStatus().startsWith("ok") && safeNow(3 * 60)) reloadViaHost(false);
-        }, 40_000);
-        bg.postDelayed(() -> {   // a new app build (normally 01:00): only when nobody used it for 3 minutes
+        bg.postDelayed(() -> {   // a new app build (normally 01:00): only with internet and nobody using it for 3 minutes.
+            // The 01:00 night check stays as it is (this does not count as tonight's check).
             if (!prefs.lastBeatStatus().startsWith("ok") || !safeNow(3 * 60)) return;
             String r = Updater.checkAndInstall(ctx, () -> safeNow(3 * 60));
-            if (r.startsWith("installing") || r.startsWith("up to date") || r.startsWith("no release")) prefs.setLastUpdateCheck(System.currentTimeMillis());
             if (r.startsWith("installing")) reportEvent(r);
         }, 90_000);
         bg.postDelayed(this::beat, 4 * 60_000L);   // report the new versions before the 5 minutes end
