@@ -468,6 +468,8 @@ final class Core {
             if (r.startsWith("installing")) reportEvent(r);
         }, 90_000);
         bg.postDelayed(this::beat, 4 * 60_000L);   // report the new versions before the 5 minutes end
+    }
+
     // ---- warehouse tablet: 00:30 quiet check-in (owner 2026-12-10) --------------------------------------------------
     // Backup for a power cut: the house is on the grid, so this rarely matters. Screen stays OFF. Awake on the charger:
     // just a report + update check. In deep sleep (power cut): Wi-Fi on (Android uses the SIM's data when the Wi-Fi has
