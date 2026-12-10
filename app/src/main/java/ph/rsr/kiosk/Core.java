@@ -745,11 +745,11 @@ final class Core {
         if (prefs.inMaintenance()) return;
         PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         if (pm == null || !pm.isInteractive()) return;
-        // Warehouse tablet (owner 2026-12-09) and office (coordinator) tablet (owner 2026-12-10): fully off after the last touch (warehouse 5 min, office 3 min), at any hour, but ONLY while the
-        // charger keeps it awake (Wi-Fi on, heartbeat going). On battery it keeps the kiosk rules (dark page by day),
-        // so its heartbeat never stops by day and the office gets no false OFFLINE alerts (review 2026-12-09).
+        // Warehouse tablet (owner 2026-12-09) and office (coordinator) tablet (owner 2026-12-10): fully off after the last
+        // touch (warehouse 5 min, office 3 min), at any hour, on the charger AND on battery (owner 2026-12-10: in a
+        // brownout the yard router is down anyway; the check-in alarm keeps reporting while it sleeps on battery).
         boolean wh = Mode.fullyOffWhenIdle(prefs.url());
-        int limitMin = Mode.idleOffMin(wh && plugged() ? Mode.fullyOffMin(prefs.url()) : 0, onHours, onHours && inEvening(),
+        int limitMin = Mode.idleOffMin(wh ? Mode.offMinNow(prefs.url(), plugged()) : 0, onHours, onHours && inEvening(),
                 Config.NIGHT_IDLE_MIN, Config.EVENING_IDLE_MIN);
         if (limitMin < 0) return;
         if (idleMs() >= limitMin * 60_000L && !pageBusyNow()) {
@@ -1021,9 +1021,9 @@ final class Core {
                     PowerLog.setUnpluggedSince(ctx, on ? 0L : System.currentTimeMillis());
                     applyAwake();
                     if (on && prefs.sleeping()) bg.post(() -> exitSleep("power back"));
-                    // Warehouse / office tablet fully off when the power is cut (yard generator, review 2026-12-10): off the
-                    // charger it must follow the battery rules (screen on, dark by day) or it deep-sleeps and the office
-                    // gets false OFFLINE alerts. Light it once; its own dark timer then takes over.
+                    // Warehouse / office tablet fully off when the power is cut: light it once (the person nearby sees the
+                    // power is out and that the tablet is alive); it goes fully off again after its idle limit (owner
+                    // 2026-12-10: fully off on battery too).
                     if (!on && !prefs.sleeping() && Mode.fullyOffWhenIdle(prefs.url()) && isOnHours()) {
                         PowerManager pmx = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
                         if (pmx != null && !pmx.isInteractive()) bg.post(Core.this::wakeScreenChecked);

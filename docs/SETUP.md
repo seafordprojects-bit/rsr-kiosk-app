@@ -182,8 +182,10 @@ address and switches to **office mode** by itself (app build with office mode or
 6. Screen (owner 2026-12-10, like the warehouse tablet but 3 minutes; the warehouse is 5): on the charger the screen goes FULLY off 3 minutes after
    the last touch (Wi-Fi and the page keep running, so saves still send). Turn on the Samsung setting so one double
    tap wakes it: tap the top-right corner 5 times to open the hidden settings, then **Settings -> Advanced features ->
-   Motions and gestures -> Double tap to turn on screen** ON. The side button also wakes it. On battery (power cut) it
-   keeps the old behaviour: screen on, black after 2 minutes.
+   Motions and gestures -> Double tap to turn on screen** ON. The side button also wakes it. On battery (brownout /
+   power cut, owner 2026-12-10) it goes fully off the same way: it lights once when the power goes, then off again
+   after 3 minutes; it still reports to the office from time to time while it sleeps. The warehouse tablet does the
+   same after 5 minutes.
 
 ### Check (visual confirmation)
 - The coordinator page shows, with the bar **Coordinator / Tools / Materials** at the bottom.

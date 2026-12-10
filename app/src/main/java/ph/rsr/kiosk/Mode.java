@@ -147,6 +147,12 @@ final class Mode {
      *  and the office (coordinator) tablet (owner 2026-12-10: mounted in the yard, used only when someone needs it). */
     static boolean fullyOffWhenIdle(String url) { return isWarehouseUrl(url) || isOfficeUrl(url); }
 
+    /** Fully-off limit right now (0 = this tablet is never fully off by day). Owner 2026-12-10: the warehouse and office
+     *  tablets go fully off on battery too (brownout / power cut: the yard router is down anyway, so a lit screen only
+     *  drains the battery); a double tap or the side button opens it. While asleep on battery the check-in alarm still
+     *  reports to the office (Core.checkinAlarm). `plugged` is kept for the caller's readability only. */
+    static int offMinNow(String url, boolean plugged) { return fullyOffMin(url); }
+
     /** Minutes without a touch before the screen goes fully off; -1 = keep it on. Kiosk tablet: unchanged (night
      *  `nightMin`, evening `eveningMin`, by day never). `offMin` > 0 = a fully-off tablet ON THE CHARGER (fullyOffMin):
      *  that many minutes at any hour. On battery it passes 0 and follows the kiosk rules (heartbeat must not stop by day). */

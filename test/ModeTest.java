@@ -162,6 +162,11 @@ public class ModeTest {
         // Office (coordinator) tablet (owner 2026-12-10, mounted in the yard): same as the warehouse tablet - fully off
         // when idle on the charger, woken by double tap / side button, report wake-ups never light it
         ok(Mode.fullyOffWhenIdle(base + "/coordinator/"), "coordinator tablet: screen fully off when idle");
+        // owner 2026-12-10: fully off ON BATTERY too (power cut / brownout), not only on the charger
+        ok(Mode.offMinNow(base + "/coordinator/", false) == 3, "office tablet on battery: fully off after 3 min too");
+        ok(Mode.offMinNow(wh, false) == 5, "warehouse tablet on battery: fully off after 5 min too");
+        ok(Mode.offMinNow(base + "/coordinator/", true) == 3 && Mode.offMinNow(wh, true) == 5, "on the charger: unchanged (3 / 5 min)");
+        ok(Mode.offMinNow(base + "/kiosk/", false) == 0 && Mode.offMinNow(base + "/kiosk/", true) == 0, "kiosk tablet: never fully off by day, plugged or not");
         ok(Mode.fullyOffWhenIdle(wh), "warehouse tablet: still fully off when idle");
         ok(!Mode.fullyOffWhenIdle(base + "/kiosk/"), "kiosk tablet: unchanged (page goes black, screen stays on by day)");
         ok(!Mode.fullyOffWhenIdle(base + "/monitoring/roll-call.html"), "roll-call phone: unchanged");
