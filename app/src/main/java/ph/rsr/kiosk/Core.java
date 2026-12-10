@@ -437,8 +437,8 @@ final class Core {
     }
 
     /** Processor + Wi-Fi for 5 minutes, the screen left as it is: report, office commands, waiting saves, a new app
-     *  build. A new PAGE version needs no reload here: the app already reloads the page after a deploy while awake, and
-     *  a reload could wipe a half-filled coordinator form (review 2026-12-10). Holiday sleep keeps its own 12-hour
+     *  build. No page reload here: it could wipe a half-filled coordinator form (review 2026-12-10); a new page version
+     *  loads the next time a page is opened from the bottom bar, or with the office's Reload. Holiday sleep keeps its own 12-hour
      *  report; on battery at 20 % or less it is skipped (the battery is kept for the morning, like the check-in). */
     void middayAlarm() {
         scheduleMiddayAlarm();   // tomorrow
