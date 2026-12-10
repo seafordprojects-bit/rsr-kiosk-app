@@ -158,7 +158,7 @@ public class ModeTest {
         // owner 2026-12-10: the warehouse tablet wakes quietly at 00:30 every night (backup check-in during a power cut)
         ok("00:30".equals(Mode.nightCheckAt(wh)), "warehouse: night check at 00:30");
         ok(Mode.nightCheckAt(base + "/kiosk/") == null, "kiosk tablet: no night check (unchanged)");
-        ok(Mode.nightCheckAt(base + "/coordinator/") == null, "office tablet: no night check (unchanged)");
+        ok("00:30".equals(Mode.nightCheckAt(base + "/coordinator/")), "office (coordinator) tablet: night check at 00:30 too (owner 2026-12-10)");
         ok(Mode.nightCheckAt(null) == null, "no address: no night check");
         ok(Mode.wakeTapSwallowed(Mode.isWarehouseUrl(wh), true), "warehouse, dimmed: the tap that lights the screen does NOT press the button under it");
         ok(Mode.fullyOffMin(base + "/coordinator/") == 3, "office (coordinator) tablet: still 3 min");

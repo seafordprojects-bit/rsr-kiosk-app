@@ -187,7 +187,10 @@ address and switches to **office mode** by itself (app build with office mode or
    after 3 minutes; inside its working hours it keeps Wi-Fi on and keeps reporting to the office (above 20 % battery).
    Every day at 12:30 the office and warehouse tablets wake for 5 minutes in the background (the screen stays off):
    they report their status, pick up office commands, send waiting saves and install a new app build if one is out
-   (only when nobody touched them for 3 minutes; skipped on battery at 20 % or less). The warehouse tablet does the
+   (only when nobody touched them for 3 minutes; skipped on battery at 20 % or less).
+   And every night at 00:30 they wake quietly too (screen stays off): a status report and the update check; in a
+   power-cut deep sleep they turn Wi-Fi on (or use the SIM data), send waiting saves, report, and sleep again after
+   3 minutes. The warehouse tablet does the
    same after 5 minutes.
 
 ### Check (visual confirmation)
