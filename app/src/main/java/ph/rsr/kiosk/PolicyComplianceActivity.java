@@ -16,7 +16,7 @@ public class PolicyComplianceActivity extends Activity {
         try {
             PersistableBundle extras = getIntent().getParcelableExtra("android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE");
             String u = extras == null ? null : extras.getString("rsr_url");
-            if (u != null && u.trim().startsWith("https://seafordprojects-bit.github.io/")) new Prefs(this).setUrl(u.trim());
+            if (u != null && u.trim().startsWith("https://seafordprojects-bit.github.io/")) { new Prefs(this).setUrl(u.trim()); Core.get(this).scheduleNightCheck(); }
         } catch (Exception ignored) { }
         setResult(RESULT_OK);
         finish();
