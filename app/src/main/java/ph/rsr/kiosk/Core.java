@@ -477,7 +477,7 @@ final class Core {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         Intent i = new Intent(ctx, ScheduleReceiver.class).setAction(ScheduleReceiver.ACTION_NIGHT_CHECK);
-        PendingIntent pi = PendingIntent.getBroadcast(ctx, 23, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent pi = PendingIntent.getBroadcast(ctx, 25, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);   // 25: free (21-24 = sleep alarms)
         String at = Mode.nightCheckAt(prefs.url());
         if (at == null) { am.cancel(pi); return; }
         long next = nextAt(at);
@@ -489,25 +489,30 @@ final class Core {
     void nightCheckAlarm() {
         scheduleNightCheck();
         if (Mode.nightCheckAt(prefs.url()) == null) return;
+        final boolean wasSleeping = prefs.sleeping();
+        // on battery and nearly empty: keep the charge for when the power comes back (review 2026-12-10)
+        if (wasSleeping && !rawPlugged() && batteryPct() >= 0 && batteryPct() <= 15) return;
         try {
             PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
             pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rsr:nightcheck").acquire(4 * 60_000L);
         } catch (Exception ignored) { }
-        final boolean wasSleeping = prefs.sleeping();
         if (wasSleeping) {
             setWifi(true);
-            main.post(() -> { Host h = host.get(); if (h != null) h.setPaused(false); });
+            main.post(() -> { Host h = host.get(); if (h != null) h.setPaused(false); });   // also nudges the page
         }
         reportEvent("night check 00:30" + (wasSleeping ? " (deep sleep)" : ""));
-        bg.postDelayed(this::beat, 30_000);   // after Wi-Fi / mobile data connects
-        bg.postDelayed(() -> main.post(() -> { Host h = host.get(); if (h != null) h.nudgePage(); }), 35_000);
-        bg.postDelayed(this::nightlyUpdateCheck, 60_000);
-        bg.postDelayed(() -> main.post(() -> { Host h = host.get(); if (h != null) h.nudgePage(); }), 100_000);
-        bg.postDelayed(this::beat, 150_000);
-        if (wasSleeping) bg.postDelayed(() -> {
+        // timers on the main thread: a slow report on the background thread never delays the "back to sleep" step
+        main.postDelayed(() -> bg.post(this::beat), 30_000);   // after Wi-Fi / mobile data connects
+        main.postDelayed(() -> { Host h = host.get(); if (h != null) h.nudgePage(); }, 35_000);
+        main.postDelayed(() -> { Host h = host.get(); if (h != null) h.nudgePage(); }, 100_000);
+        main.postDelayed(() -> bg.post(this::beat), 150_000);
+        // the update check only when awake as usual: in a power-cut sleep an update would restart the app, end the
+        // sleep and light the screen at night, on battery (review 2026-12-10). The 01:00 check covers normal nights.
+        if (!wasSleeping) main.postDelayed(() -> bg.post(this::nightlyUpdateCheck), 60_000);
+        if (wasSleeping) main.postDelayed(() -> {
             if (!prefs.sleeping()) return;   // woken meanwhile (power back, a touch): stay awake
-            main.post(() -> { Host h = host.get(); if (h != null) h.setPaused(true); });
-            setWifi(false);
+            Host h = host.get(); if (h != null) h.setPaused(true);
+            bg.post(() -> { if (prefs.sleeping()) setWifi(false); });
         }, 180_000);
     }
 
