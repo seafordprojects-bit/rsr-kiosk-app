@@ -155,6 +155,11 @@ public class ModeTest {
         ok(Mode.idleOffMin(0, true, true, 2, 15) == 15, "kiosk, evening: 15 min (unchanged)");
         ok(Mode.idleOffMin(0, false, false, 2, 15) == 2, "kiosk, night: 2 min (unchanged)");
         ok(Mode.fullyOffMin(base + "/kiosk/") == 0, "kiosk tablet: not a fully-off tablet");
+        // owner 2026-12-10: the warehouse tablet wakes quietly at 00:30 every night (backup check-in during a power cut)
+        ok("00:30".equals(Mode.nightCheckAt(wh)), "warehouse: night check at 00:30");
+        ok(Mode.nightCheckAt(base + "/kiosk/") == null, "kiosk tablet: no night check (unchanged)");
+        ok(Mode.nightCheckAt(base + "/coordinator/") == null, "office tablet: no night check (unchanged)");
+        ok(Mode.nightCheckAt(null) == null, "no address: no night check");
         ok(Mode.wakeTapSwallowed(Mode.isWarehouseUrl(wh), true), "warehouse, dimmed: the tap that lights the screen does NOT press the button under it");
         ok(Mode.fullyOffMin(base + "/coordinator/") == 3, "office (coordinator) tablet: still 3 min");
         ok(Mode.idleOffMin(Mode.fullyOffMin(base + "/coordinator/"), true, false, 2, 15) == 3, "office, daytime: off after 3 min (unchanged)");

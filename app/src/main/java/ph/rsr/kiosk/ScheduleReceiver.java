@@ -15,6 +15,7 @@ public class ScheduleReceiver extends BroadcastReceiver {
     static final String ACTION_SLEEP_REPORT = "ph.rsr.kiosk.SLEEP_REPORT";   // holiday sleep: 12-hour report
     static final String ACTION_SLEEP_RECHECK = "ph.rsr.kiosk.SLEEP_RECHECK"; // 10:00: still no power, untouched?
     static final String ACTION_SLEEP_PLAN = "ph.rsr.kiosk.SLEEP_PLAN";       // planned holiday sleep starts
+    static final String ACTION_NIGHT_CHECK = "ph.rsr.kiosk.NIGHT_CHECK";     // warehouse tablet: 00:30 quiet check-in
 
     @Override
     public void onReceive(Context c, Intent i) {
@@ -28,6 +29,7 @@ public class ScheduleReceiver extends BroadcastReceiver {
         else if (ACTION_SLEEP_REPORT.equals(i.getAction())) core.sleepReportAlarm();
         else if (ACTION_SLEEP_RECHECK.equals(i.getAction())) core.sleepRecheckAlarm();
         else if (ACTION_SLEEP_PLAN.equals(i.getAction())) core.sleepPlanAlarm();
+        else if (ACTION_NIGHT_CHECK.equals(i.getAction())) core.nightCheckAlarm();
         else core.scheduleAlarm();
     }
 }

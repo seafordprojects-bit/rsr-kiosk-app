@@ -25,6 +25,7 @@ public class BootReceiver extends BroadcastReceiver {
         core.scheduleReportAlarm();
         core.scheduleUpdateAlarm();
         core.scheduleMiddayAlarm();
+        core.scheduleNightCheck();
         core.afterBoot();   // holiday sleep: keep sleeping if it was (its alarms are gone after a restart)
         core.bringToFront();
     }

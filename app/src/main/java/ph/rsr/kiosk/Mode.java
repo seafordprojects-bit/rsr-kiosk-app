@@ -130,6 +130,11 @@ final class Mode {
     // times a day, so the screen goes FULLY off (not just dark) after WAREHOUSE_IDLE_OFF_MIN without a touch, all day.
     // Samsung "Double tap to turn on screen" (or the side button) wakes it; Wi-Fi stays on (Awake: charger, or battery inside its hours).
 
+    /** Owner 2026-12-10: the warehouse tablet wakes quietly every night at this time (screen stays off) as a backup for
+     *  a power cut: Wi-Fi on (or the SIM's data), status report, waiting warehouse saves sent, update check, then back
+     *  to sleep. Other tablets: none (null). */
+    static String nightCheckAt(String url) { return isWarehouseUrl(url) ? "00:30" : null; }
+
     static final int WAREHOUSE_IDLE_OFF_MIN = 5;   // owner 2026-12-10 (was 3)
     static final int OFFICE_IDLE_OFF_MIN = 3;      // office (coordinator) tablet, owner 2026-12-10
 
