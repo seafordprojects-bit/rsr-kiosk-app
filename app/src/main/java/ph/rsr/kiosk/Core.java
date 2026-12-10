@@ -234,6 +234,7 @@ final class Core {
         scheduleNextAlarm();
         scheduleReportAlarm();
         scheduleUpdateAlarm();
+        scheduleNightCheck();
         scheduleCheckin();
         watchCalls();
     }
@@ -420,6 +421,49 @@ final class Core {
         Intent i = new Intent(ctx, ScheduleReceiver.class).setAction(ScheduleReceiver.ACTION_UPDATE);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, 10, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt("01:00"), pi);
+    }
+
+    // ---- warehouse tablet: 00:30 quiet check-in (owner 2026-12-10) --------------------------------------------------
+    // Backup for a power cut: the house is on the grid, so this rarely matters. Screen stays OFF. Awake on the charger:
+    // just a report + update check. In deep sleep (power cut): Wi-Fi on (Android uses the SIM's data when the Wi-Fi has
+    // no internet), page un-paused so its waiting saves are sent, report, update check, and after 3 min back to sleep.
+
+    void scheduleNightCheck() {
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent i = new Intent(ctx, ScheduleReceiver.class).setAction(ScheduleReceiver.ACTION_NIGHT_CHECK);
+        PendingIntent pi = PendingIntent.getBroadcast(ctx, 23, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String at = Mode.nightCheckAt(prefs.url());
+        if (at == null) { am.cancel(pi); return; }
+        long next = nextAt(at);
+        boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
+    }
+
+    void nightCheckAlarm() {
+        scheduleNightCheck();
+        if (Mode.nightCheckAt(prefs.url()) == null) return;
+        try {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "rsr:nightcheck").acquire(4 * 60_000L);
+        } catch (Exception ignored) { }
+        final boolean wasSleeping = prefs.sleeping();
+        if (wasSleeping) {
+            setWifi(true);
+            main.post(() -> { Host h = host.get(); if (h != null) h.setPaused(false); });
+        }
+        reportEvent("night check 00:30" + (wasSleeping ? " (deep sleep)" : ""));
+        bg.postDelayed(this::beat, 30_000);   // after Wi-Fi / mobile data connects
+        bg.postDelayed(() -> main.post(() -> { Host h = host.get(); if (h != null) h.nudgePage(); }), 35_000);
+        bg.postDelayed(this::nightlyUpdateCheck, 60_000);
+        bg.postDelayed(() -> main.post(() -> { Host h = host.get(); if (h != null) h.nudgePage(); }), 100_000);
+        bg.postDelayed(this::beat, 150_000);
+        if (wasSleeping) bg.postDelayed(() -> {
+            if (!prefs.sleeping()) return;   // woken meanwhile (power back, a touch): stay awake
+            main.post(() -> { Host h = host.get(); if (h != null) h.setPaused(true); });
+            setWifi(false);
+        }, 180_000);
     }
 
     void updateAlarm() {
