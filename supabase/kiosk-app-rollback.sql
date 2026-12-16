@@ -21,6 +21,7 @@ drop function if exists public.kiosk_app_beat(jsonb);
 drop function if exists public.kiosk_app_shot_put(text, text, text);
 drop function if exists public.kiosk_app_shot_get(text, text);
 drop table if exists public.kiosk_app_shots;
+drop table if exists public.kiosk_app_enroll;
 -- build-7
 drop function if exists public.kiosk_app_sleep_set(text, text, text, text);
 drop function if exists public.kiosk_app_power_info(text);

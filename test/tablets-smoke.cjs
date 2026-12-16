@@ -150,7 +150,7 @@ const { chromium } = require('playwright');
   refuse = true; await p.evaluate(() => load()); await p.waitForTimeout(400);
   const m = await p.textContent('#msg');
   checks.refusedSaysSignIn = /Sign-in needed/.test(m) && !/Cannot reach the server/.test(m);
-  checks.versionStamp = /v2026-12-08a/.test(await p.evaluate(() => PAGE_VERSION));
+  checks.versionStamp = /v2026-12-16a/.test(await p.evaluate(() => PAGE_VERSION));
   console.log(JSON.stringify(checks, null, 1)); console.log('ERRORS', JSON.stringify(errs));
   await b.close();
   const okAll = Object.values(checks).every(v => v === true) && errs.every(e => /ERR_FAILED|status of 401 \(Unauthorized\)/.test(e))   // 401: the refused-sign-in step on purpose;

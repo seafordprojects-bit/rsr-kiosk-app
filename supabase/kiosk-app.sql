@@ -143,6 +143,18 @@ create table if not exists public.kiosk_app_events (
 create index if not exists kiosk_app_events_dev_at on public.kiosk_app_events (device_id, at desc);
 revoke all on public.kiosk_app_events from anon, authenticated;
 
+-- ENROLL WINDOW (live since 2026-12-14): a NEW tablet is registered, and an unconfirmed tablet gets its secret again, only
+-- while a row here has until > now(). Open one in the SQL editor just before adding a tablet:
+--   insert into public.kiosk_app_enroll(until, opened_by) values (now() + interval '30 minutes', 'owner');
+create table if not exists public.kiosk_app_enroll (
+  id         bigint generated always as identity primary key,
+  until      timestamptz not null,
+  opened_by  text,
+  created_at timestamptz not null default now()
+);
+alter table public.kiosk_app_enroll enable row level security;
+revoke all on public.kiosk_app_enroll from public, anon, authenticated;
+
 -- BUILD-6 (2026-11-16): connection type + Wi-Fi downtime, SIM + mobile data, telco texts, load records.
 alter table public.kiosk_app_devices add column if not exists net_type          text;          -- wifi / mobile / none
 alter table public.kiosk_app_devices add column if not exists net_since         timestamptz;   -- when the current net_type started
@@ -443,15 +455,15 @@ begin
   if v_tok is not null then
     if (p->>'token') = v_tok then
       if not v_conf then update public.kiosk_app_devices k set token_confirmed = true where k.device_id = v_id; end if;
-    elsif not v_conf and coalesce(p->>'token', '') = '' then
+    elsif not v_conf and coalesce(p->>'token', '') = '' and exists (select 1 from public.kiosk_app_enroll e where e.until > now()) then
       v_new := v_tok;                       -- not confirmed yet: send the same secret again
     else
       return jsonb_build_object('error', 'token');
     end if;
   end if;
-  -- spam guard: at most 20 tablets ever register
+  -- spam guard: at most 20 tablets ever register, and only while an enroll window is open
   if not exists (select 1 from public.kiosk_app_devices x where x.device_id = v_id)
-     and (select count(*) from public.kiosk_app_devices) >= 20 then
+     and ((select count(*) from public.kiosk_app_devices) >= 20 or not exists (select 1 from public.kiosk_app_enroll e where e.until > now())) then
     return '{}'::jsonb;
   end if;
 

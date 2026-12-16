@@ -1,4 +1,4 @@
-const PUBLIC_CHECK = "select t as table_name,\n       has_table_privilege('anon', 'public.' || t, 'select') as public_can_read,\n       has_table_privilege('authenticated', 'public.' || t, 'select') as signed_in_can_read\n  from unnest(array['kiosk_app_devices','kiosk_app_events','kiosk_app_shots','kiosk_app_conn','kiosk_app_data_days',\n                    'kiosk_app_sms','kiosk_app_loads','kiosk_app_load_shots','kiosk_app_modem','kiosk_app_modem_reads','kiosk_app_power_log']) t;\n";
+const PUBLIC_CHECK = "select t as table_name,\n       has_table_privilege('anon', 'public.' || t, 'select') as public_can_read,\n       has_table_privilege('authenticated', 'public.' || t, 'select') as signed_in_can_read\n  from unnest(array['kiosk_app_devices','kiosk_app_events','kiosk_app_shots','kiosk_app_conn','kiosk_app_data_days',\n                    'kiosk_app_sms','kiosk_app_loads','kiosk_app_load_shots','kiosk_app_modem','kiosk_app_modem_reads','kiosk_app_power_log','kiosk_app_enroll']) t;\n";
 // SQL test for kiosk-app.sql on a throwaway local Postgres (npm i embedded-postgres pg; run as a non-root user from this folder).
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
@@ -34,6 +34,15 @@ const beat = async p => {
   return r;
 };
 ok(JSON.stringify(await beat({device_id:'x; drop'}))==='{}','bad id ignored');
+// ENROLL WINDOW (2026-12-14): outside an open window a stranger's tablet is not registered and gets no secret
+ok(JSON.stringify((await q(`select public.kiosk_app_beat('{"device_id":"app-stranger"}'::jsonb) r`))[0].r)==='{}' && (await q(`select count(*)::int n from kiosk_app_devices`))[0].n===0,'no window: new tablet not registered');
+await q(`insert into kiosk_app_devices (device_id, token) values ('app-unconf','secret-unconf')`);
+ok((await q(`select public.kiosk_app_beat('{"device_id":"app-unconf"}'::jsonb) r`))[0].r.error==='token','no window: an unconfirmed tablet secret is not handed out');
+await q(`delete from kiosk_app_devices where device_id='app-unconf'`);
+await q(`insert into kiosk_app_enroll(until, opened_by) values (now() - interval '1 minute','test')`);
+ok(JSON.stringify((await q(`select public.kiosk_app_beat('{"device_id":"app-stranger"}'::jsonb) r`))[0].r)==='{}','an ended window does not count');
+ok((await q(`select has_table_privilege('anon','public.kiosk_app_enroll','select,insert,update,delete') a, has_table_privilege('authenticated','public.kiosk_app_enroll','select,insert,update,delete') b`)).every(x=>!x.a&&!x.b),'enroll table closed to public and signed-in');
+await q(`insert into kiosk_app_enroll(until, opened_by) values (now() + interval '1 day','test')`);
 let r = await beat({device_id:'app-abc123',name:'Carmen kiosk',battery:80,charging:true,app_version:5,screen_on:true,event:'tablet restarted'});
 ok(JSON.stringify(r)==='{}','first beat no command');
 ok((await q(`select name from kiosk_app_devices`))[0].name==='Carmen kiosk','device saved');
@@ -977,7 +986,7 @@ await q(`delete from kiosk_app_devices where device_id=$1`,[SI]); await q(`delet
 
 // anon cannot read tables
 // the owner's go-live check (supabase/paste/build7-public-check.sql): every table "public can read = false"
-{ const chk=(await c.query(PUBLIC_CHECK)).rows; ok(chk.length===11 && chk.every(r=>r.public_can_read===false && r.signed_in_can_read===false),'go-live check: public / signed-in can read = false on all 11 tables'); }
+{ const chk=(await c.query(PUBLIC_CHECK)).rows; ok(chk.length===12 && chk.every(r=>r.public_can_read===false && r.signed_in_can_read===false),'go-live check: public / signed-in can read = false on all 12 tables'); }
 await c.query(`grant usage on schema public to anon`);
 await c.query(`set role anon`); let denied=false; try{ await c.query(`select * from kiosk_app_devices`);}catch(e){denied=true;}
 ok(denied,'anon cannot read table directly'); let tickDenied=false; try{ await c.query(`select public.kiosk_app_tick()`);}catch(e){tickDenied=true;} ok(tickDenied,'anon cannot run tick');

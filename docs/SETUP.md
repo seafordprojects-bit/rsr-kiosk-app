@@ -108,7 +108,9 @@ settings once, without the passcode, within about 1 minute.
 ## 8b. Replacing or resetting a tablet
 
 Each tablet gets a secret from the server on its first start. After a factory reset or reinstall it has a new secret,
-so first press **Forget tablet** for it on the RSR Tablets page; it registers again within a minute.
+so first press **Forget tablet** for it on the RSR Tablets page. It registers again within a minute ONLY while an **enroll window** is open (since 2026-12-14).
+Open one first, in the Supabase SQL editor (or ask Claude); a brand-new tablet or phone needs one too:
+`insert into public.kiosk_app_enroll(until, opened_by) values (now() + interval '30 minutes', 'owner');`
 
 ## 9. Updates
 
