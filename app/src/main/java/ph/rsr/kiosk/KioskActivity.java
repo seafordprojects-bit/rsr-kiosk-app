@@ -252,7 +252,8 @@ public class KioskActivity extends Activity implements Core.Host {
             @Override
             public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) {
                 officeFailed.remove(v);
-                officeLoadedAt.put(v, SystemClock.elapsedRealtime());
+                // a page already dropped (destroyed) is never put back in the list (review 2026-12-18)
+                if (v == web || officeTabs.containsValue(v)) officeLoadedAt.put(v, SystemClock.elapsedRealtime());
                 if (v != web) return;   // office tablet: a page kept open in the background
                 mainFrameError = false;
                 loading = true;
@@ -299,12 +300,22 @@ public class KioskActivity extends Activity implements Core.Host {
                 }
                 // Office tablet (owner 2026-12-18): Tools / Materials could not load. Go back to the Coordinator page
                 // (it opens offline) instead of a cover that hides the bottom bar. This page loads again when tapped.
-                if (Mode.officeErrorGoesHome(prefs.url(), r.getUrl().toString())) {
+                final String failedUrl = r.getUrl().toString();
+                if (Mode.officeErrorGoesHome(prefs.url(), failedUrl)) {
                     final String home = prefs.url();
+                    final String what = "tools".equals(Mode.officeFolder(failedUrl)) ? "Tools" : "Materials";
+                    final String desc = String.valueOf(e.getDescription());
                     v.post(() -> {
                         if (web != v || isFinishing()) return;
                         switchOfficeTab("coordinator", home);
-                        if (web == v) return;
+                        if (web == v) {   // could not switch (review 2026-12-18): the old retry cover, never a dead page
+                            mainFrameError = true;
+                            loading = false;
+                            showOverlay("Walay internet / dili ma-abli ang kiosk.\nMosulay pag-usab...\n\n(" + desc + ")");
+                            ui.removeCallbacks(retry);
+                            ui.postDelayed(retry, Config.RETRY_MS);
+                            return;
+                        }
                         // drop the failed copy for good: the next tap opens that page fresh (never the error page)
                         if (officeTabs.values().remove(v)) {
                             officeFailed.remove(v); officeLoadedAt.remove(v);
@@ -312,8 +323,8 @@ public class KioskActivity extends Activity implements Core.Host {
                             try { v.destroy(); } catch (Exception ignored) { }
                         }
                         android.widget.Toast.makeText(KioskActivity.this,
-                                "Walay internet: dili ma-abli ang " + ("tools".equals(Mode.officeFolder(r.getUrl().toString())) ? "Tools" : "Materials")
-                                + ".\nMobalik sa Coordinator.", android.widget.Toast.LENGTH_LONG).show();
+                                "Walay internet: dili ma-abli ang " + what + ".\nMobalik sa Coordinator.",
+                                android.widget.Toast.LENGTH_LONG).show();
                     });
                     return;
                 }
