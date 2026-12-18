@@ -297,6 +297,26 @@ public class KioskActivity extends Activity implements Core.Host {
                     if (officeTabs.containsValue(v)) officeFailed.add(v);
                     return;
                 }
+                // Office tablet (owner 2026-12-18): Tools / Materials could not load. Go back to the Coordinator page
+                // (it opens offline) instead of a cover that hides the bottom bar. This page loads again when tapped.
+                if (Mode.officeErrorGoesHome(prefs.url(), r.getUrl().toString())) {
+                    final String home = prefs.url();
+                    v.post(() -> {
+                        if (web != v || isFinishing()) return;
+                        switchOfficeTab("coordinator", home);
+                        if (web == v) return;
+                        // drop the failed copy for good: the next tap opens that page fresh (never the error page)
+                        if (officeTabs.values().remove(v)) {
+                            officeFailed.remove(v); officeLoadedAt.remove(v);
+                            root.removeView(v);
+                            try { v.destroy(); } catch (Exception ignored) { }
+                        }
+                        android.widget.Toast.makeText(KioskActivity.this,
+                                "Walay internet: dili ma-abli ang " + ("tools".equals(Mode.officeFolder(r.getUrl().toString())) ? "Tools" : "Materials")
+                                + ".\nMobalik sa Coordinator.", android.widget.Toast.LENGTH_LONG).show();
+                    });
+                    return;
+                }
                 mainFrameError = true;
                 loading = false;
                 showOverlay("Walay internet / dili ma-abli ang kiosk.\nMosulay pag-usab...\n\n(" + e.getDescription() + ")");

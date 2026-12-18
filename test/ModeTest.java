@@ -83,6 +83,16 @@ public class ModeTest {
         ok(Mode.officeReloadOnSwitch(true, 1_000L, 2_000L), "kept page failed in the background: load it again when shown");
         ok(Mode.officeReloadOnSwitch(false, 0L, 2L * 3600_000L + 1), "kept page older than 2 hours: load it again (new versions arrive)");
         ok(!Mode.officeReloadOnSwitch(false, 0L, 30L * 60_000L), "kept page 30 minutes old: just show it (fast)");
+        // owner 2026-12-18 (photo 02:51): Materials failed to load with no internet and the blue "Walay internet" cover hid
+        // the bottom bar, so the coordinator could not go back to Coordinator / Tools (which open offline). A failed
+        // Tools / Materials page on the shown tab goes back to the Coordinator page instead.
+        ok(Mode.officeErrorGoesHome(co, base + "/material-issuance/"), "office tablet, Materials failed: back to Coordinator");
+        ok(Mode.officeErrorGoesHome(co, base + "/tools/index.html?x=1"), "office tablet, Tools failed: back to Coordinator");
+        ok(!Mode.officeErrorGoesHome(co, co), "office tablet, the Coordinator page itself failed: the retry cover as before (no loop)");
+        ok(!Mode.officeErrorGoesHome(co, null), "no address: the retry cover as before");
+        ok(!Mode.officeErrorGoesHome(base + "/kiosk/", base + "/material-issuance/"), "kiosk tablet: never (unchanged)");
+        ok(!Mode.officeErrorGoesHome(base + "/warehouse/", base + "/tools/"), "warehouse tablet: never (unchanged)");
+        ok(!Mode.officeErrorGoesHome(co, "https://seafordprojects-bit.github.io/other-site/material-issuance/"), "another site's page: never");
         ok(Mode.isOfficeUrl(co), "coordinator page = office tablet");
         ok(Mode.isOfficeUrl(base + "/coordinator/index.html?x=1#y"), "coordinator page with index.html / query / hash = office tablet");
         ok(!Mode.isOfficeUrl(base + "/kiosk/"), "kiosk page is NOT an office tablet");

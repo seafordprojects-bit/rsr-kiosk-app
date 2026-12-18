@@ -75,6 +75,16 @@ final class Mode {
         return failed || nowMs - loadedAtMs > 2L * 3600_000L;
     }
 
+    /** Office tablet (owner 2026-12-18): Tools or Materials failed to load on the shown tab (no internet; Materials keeps
+     *  no copy on the tablet yet). The app's blue retry cover would hide the bottom bar, so the coordinator could not go
+     *  back to the pages that DO open offline. Such a failure goes back to the Coordinator page instead. The Coordinator
+     *  page itself failing keeps the retry cover (going "home" from home would loop). */
+    static boolean officeErrorGoesHome(String savedUrl, String failedUrl) {
+        if (!isOfficeUrl(savedUrl) || officeBlocks(savedUrl, failedUrl)) return false;
+        String f = officeFolder(failedUrl);
+        return f != null && !"coordinator".equals(f);
+    }
+
     /** No kiosk punches happen on a roll-call phone or on an office tablet (see rushBlocks). */
     static boolean noPunches(boolean phone, boolean office) { return phone || office; }
 
