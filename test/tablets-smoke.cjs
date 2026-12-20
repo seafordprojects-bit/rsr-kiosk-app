@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
       closes_on: '2027-11-01', texts: [{ from: 'GOMO', body: 'Your data is running low <script>x</script>', at: iso(36e5), kind: 'low' }] } };
   const phone = { device_id: 'app-2', name: 'Carmen roll-call phone', phone: true, page_url: 'https://seafordprojects-bit.github.io/rsr-engineering/monitoring/roll-call.html', online: false, last_seen: iso(36e5), battery: 60, charging: false, events: [],
     device_owner: false, battery_unrestricted: false, net: { type: 'mobile', mobile_ok: false }, sim: { provider: 'SMART', load: { expires_on: '2026-11-01', days_left: -1 } }, modem: { load_gb: 16, left_gb: 2 } };
-  const carmen = { device_id: 'app-3', name: 'Carmen Kiosk', online: true, last_seen: iso(1e4), battery: 70, charging: true, events: [],
+  const carmen = { device_id: 'app-3', name: 'Carmen Kiosk', model: 'samsung SM-X115 / Android 16', batt_wear_pct: 53, batt_cap_mah: 2712, batt_design_mah: 5100, batt_cap_n: 541, batt_health: 'good', online: true, last_seen: iso(1e4), battery: 70, charging: true, events: [],
     power_windows: '08:00-11:30,13:00-16:30,18:00-21:00+24:00', sleep_from: new Date(Date.now() + 864e5).toISOString(), sleep_until: new Date(Date.now() + 4 * 864e5).toISOString(),
     power: { cuts_7d: 3, off_min_7d: 905, rows: [
       { off_at: '2026-11-18T13:00:00Z', on_at: '2026-11-19T00:00:00Z', batt_off: 98, batt_on: 61 },
@@ -150,7 +150,10 @@ const { chromium } = require('playwright');
   refuse = true; await p.evaluate(() => load()); await p.waitForTimeout(400);
   const m = await p.textContent('#msg');
   checks.refusedSaysSignIn = /Sign-in needed/.test(m) && !/Cannot reach the server/.test(m);
-  checks.versionStamp = /v2026-12-16a/.test(await p.evaluate(() => PAGE_VERSION));
+  checks.versionStamp = /v2026-12-20a/.test(await p.evaluate(() => PAGE_VERSION));
+  // (2026-12-20) Galaxy Tab A9 (SM-X115): no false "Battery worn out (53%)" - not in the list, not on the tile, a plain note in the battery part
+  const a9 = await p.evaluate(t => ({ issues: issues(t).map(x => x.txt).join(' | '), part: batteryPart(t, false), card: document.body.innerText }), carmen).catch(e => ({ err: String(e) }));
+  checks.a9NoWearWarning = !a9.err && !/worn out|wearing/i.test(a9.issues) && /cannot measure its battery life/.test(a9.part) && !/53%/.test(a9.part) && !/battery life 53%/.test(a9.card);
   console.log(JSON.stringify(checks, null, 1)); console.log('ERRORS', JSON.stringify(errs));
   await b.close();
   const okAll = Object.values(checks).every(v => v === true) && errs.every(e => /ERR_FAILED|status of 401 \(Unauthorized\)/.test(e))   // 401: the refused-sign-in step on purpose;
