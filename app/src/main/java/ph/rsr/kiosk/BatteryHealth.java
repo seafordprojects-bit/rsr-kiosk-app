@@ -39,7 +39,7 @@ final class BatteryHealth {
             int lvl = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), sc = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
             int pct = lvl >= 0 && sc > 0 ? Math.round(lvl * 100f / sc) : -1;
             BatteryManager bm = (BatteryManager) ctx.getSystemService(Context.BATTERY_SERVICE);
-            if (bm != null && pct >= 30 && pct <= 95) {
+            if (bm != null && pct >= 30 && pct <= 95 && BatteryRules.counterTrusted(Build.MODEL)) {
                 int uah = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
                 if (uah > 0 && uah != Integer.MIN_VALUE) {
                     long full = Math.round(uah / 1000.0 * 100.0 / pct);
