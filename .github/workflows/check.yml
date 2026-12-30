@@ -34,5 +34,6 @@ jobs:
           run $S/ModemXml.java test/ModemXmlTest.java
           run $S/SleepRules.java test/SleepRulesTest.java
           run $S/BatteryRules.java test/BatteryRulesTest.java
+          run $S/WifiWatch.java test/WifiWatchTest.java
       - name: Build the app (debug, not published)
         run: gradle :app:assembleDebug --no-daemon --stacktrace   # full debug build (manifest + dex), debug key only, never published

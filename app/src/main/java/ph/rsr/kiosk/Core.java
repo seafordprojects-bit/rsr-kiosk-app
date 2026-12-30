@@ -554,6 +554,7 @@ final class Core {
             }
             checkSleepTriggers();
             applyAwake();
+            watchWifi();
             beat();
             checkMaintenanceExpiry();
             checkScheduleTransition();
@@ -1074,6 +1075,47 @@ final class Core {
     }
 
     private final Object awakeGate = new Object();
+
+    private final WifiWatch wifiWatch = new WifiWatch();
+
+    /** Background thread, every loop (owner 2026-12-30): a weak Wi-Fi that dropped while the screen was off is brought
+     *  back by the app (Android hardly looks for Wi-Fi then). Rules and limits: WifiWatch. Device owner may call these. */
+    @SuppressWarnings("deprecation")
+    private void watchWifi() {
+        try {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm == null) return;
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            boolean joined = false;
+            if (cm != null) for (android.net.Network n : cm.getAllNetworks()) {
+                android.net.NetworkCapabilities c = cm.getNetworkCapabilities(n);
+                if (c != null && c.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) { joined = true; break; }
+            }
+            boolean airplane = android.provider.Settings.Global.getInt(ctx.getContentResolver(),
+                    android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) != 0;
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            boolean wantNet = plugged() || prefs.inMaintenance() || (pm != null && pm.isInteractive())
+                    || Awake.keepNetOnBattery(Mode.fullyOffWhenIdle(prefs.url()), isOnHours(), batteryPct());
+            long now = System.currentTimeMillis();
+            WifiWatch.Act a = wifiWatch.tick(now, wm.isWifiEnabled(), joined, airplane, wantNet);
+            if (a == WifiWatch.Act.RECONNECT) {
+                Log.i(TAG, "wifi watch: reconnect (down " + wifiWatch.downMinutes(now) + " min)");
+                wm.reconnect();
+                wm.startScan();
+            } else if (a == WifiWatch.Act.TOGGLE) {
+                long down = wifiWatch.downMinutes(now);
+                Log.i(TAG, "wifi watch: Wi-Fi off/on (down " + down + " min)");
+                reportEvent("Wi-Fi restarted by the app (no Wi-Fi for " + down + " min)");
+                prefs.setWifiOffBySleep(true);   // if the app dies before "on", the loop switches it back on
+                setWifi(false);
+                bg.postDelayed(() -> {
+                    if (prefs.sleeping()) return;   // a night/power-cut sleep started meanwhile: it keeps Wi-Fi off
+                    setWifi(true);
+                    if (wifiOn()) prefs.setWifiOffBySleep(false);
+                }, 4000);
+            }
+        } catch (Exception e) { Log.w(TAG, "wifi watch", e); }
+    }
 
     /** Any thread. Inputs are read and applied under one lock, so two threads never apply out of order. */
     void applyAwake() {
