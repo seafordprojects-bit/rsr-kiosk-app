@@ -1083,8 +1083,12 @@ final class Core {
     @SuppressWarnings("deprecation")
     private void watchWifi() {
         try {
+            if (prefs.phone()) return;   // roll-call phone: mobile data with Wi-Fi not joined is normal there
             android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             if (wm == null) return;
+            java.util.List<android.net.wifi.WifiConfiguration> saved = null;
+            try { saved = wm.getConfiguredNetworks(); } catch (Exception ignored) { }
+            boolean hasSaved = saved != null && !saved.isEmpty();   // no saved Wi-Fi (SIM-only tablet): nothing to bring back
             android.net.ConnectivityManager cm = (android.net.ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
             boolean joined = false;
             if (cm != null) for (android.net.Network n : cm.getAllNetworks()) {
@@ -1097,21 +1101,26 @@ final class Core {
             boolean wantNet = plugged() || prefs.inMaintenance() || (pm != null && pm.isInteractive())
                     || Awake.keepNetOnBattery(Mode.fullyOffWhenIdle(prefs.url()), isOnHours(), batteryPct());
             long now = System.currentTimeMillis();
-            WifiWatch.Act a = wifiWatch.tick(now, wm.isWifiEnabled(), joined, airplane, wantNet);
+            WifiWatch.Act a = wifiWatch.tick(now, wm.isWifiEnabled() && hasSaved, joined, airplane, wantNet);
             if (a == WifiWatch.Act.RECONNECT) {
-                Log.i(TAG, "wifi watch: reconnect (down " + wifiWatch.downMinutes(now) + " min)");
-                wm.reconnect();
-                wm.startScan();
+                boolean r = wm.reconnect(), sc = wm.startScan();
+                Log.i(TAG, "wifi watch: reconnect " + r + ", scan " + sc + " (down " + wifiWatch.downMinutes(now) + " min)");
             } else if (a == WifiWatch.Act.TOGGLE) {
                 long down = wifiWatch.downMinutes(now);
-                Log.i(TAG, "wifi watch: Wi-Fi off/on (down " + down + " min)");
-                reportEvent("Wi-Fi restarted by the app (no Wi-Fi for " + down + " min)");
+                Log.i(TAG, "wifi watch: Wi-Fi off/on #" + wifiWatch.toggles() + " (down " + down + " min)");
                 prefs.setWifiOffBySleep(true);   // if the app dies before "on", the loop switches it back on
-                setWifi(false);
-                bg.postDelayed(() -> {
+                boolean offOk = false;
+                try { offOk = wm.setWifiEnabled(false); } catch (Exception ignored) { }
+                if (!offOk) {   // Android refused (not device owner): say nothing, change nothing
+                    prefs.setWifiOffBySleep(false);
+                    return;
+                }
+                // one alert per outage (the event slot is shared with other alerts)
+                if (wifiWatch.toggles() == 1) reportEvent("Wi-Fi restarted by the app (no Wi-Fi for " + down + " min)");
+                // "on" again from the main thread: the background thread can be busy for minutes (office command, update)
+                main.postDelayed(() -> {
                     if (prefs.sleeping()) return;   // a night/power-cut sleep started meanwhile: it keeps Wi-Fi off
                     setWifi(true);
-                    if (wifiOn()) prefs.setWifiOffBySleep(false);
                 }, 4000);
             }
         } catch (Exception e) { Log.w(TAG, "wifi watch", e); }

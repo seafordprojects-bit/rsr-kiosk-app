@@ -43,6 +43,16 @@ public class WifiWatchTest {
                 "down 2 min -> reconnect, every 2 min; down 10 min -> Wi-Fi off/on");
         ok(acts.contains("41:TOGGLE") && acts.indexOf("TOGGLE") == acts.indexOf("11:TOGGLE") + 3
                 && acts.split("TOGGLE", -1).length - 1 == 2, "off/on at most once per 30 min (11, then 41)");
+        // review 2026-12-30: far from any Wi-Fi it must not restart all day: 30, 60, 120, 240, 240 ... min apart
+        WifiWatch far = new WifiWatch();
+        StringBuilder tg = new StringBuilder();
+        for (long t = 0; t <= 24 * 60; t++) if (far.tick(t * M, true, false, false, true) == WifiWatch.Act.TOGGLE) tg.append(t).append(' ');
+        System.out.println("     restarts in 24 h: " + tg.toString().trim());
+        ok(tg.toString().trim().startsWith("10 40 100 220 460 700"), "restarts spread out: 10, 40, 100, 220, 460, 700 ... (30/60/120/240 min)");
+        ok(tg.toString().trim().split(" ").length <= 9, "at most 9 restarts in a day with no Wi-Fi");
+        ok(far.toggles() >= 6, "restart count kept for the outage");
+        far.tick(1441 * M, true, true, false, true);
+        ok(far.toggles() == 0, "back on Wi-Fi: count reset (next outage reports again)");
         ok(!acts.contains("12:") && !acts.contains("14:"), "no reconnect in the 2 min after an off/on");
 
         // back on Wi-Fi -> the count starts again
